@@ -22,6 +22,7 @@ export function ScrollScrubBand({
   const vel = useVelocity(scrollY)
   const smoothVel = useSpring(vel, { stiffness: 120, damping: 24 })
   const skewX = useTransform(smoothVel, [-1800, 0, 1800], [-4, 0, 4])
+  const sheenX = useTransform(smoothVel, [-1600, 0, 1600], [-90, 0, 90])
 
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 26 })
   const xLeft = useTransform(smoothProgress, [0, 1], [40, -120])
@@ -33,6 +34,18 @@ export function ScrollScrubBand({
       aria-hidden="true"
       className="relative overflow-hidden py-5 sm:py-6 select-none bg-[#0D0D10] text-[#F8F7F4]"
     >
+      <motion.div
+        style={{ x: sheenX }}
+        className="pointer-events-none absolute inset-y-0 left-1/4 w-1/2 opacity-20"
+      >
+        <div
+          className="h-full w-full"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, rgba(245, 158, 11, 0.35), rgba(220, 38, 38, 0.14) 55%, transparent 78%)",
+          }}
+        />
+      </motion.div>
       <motion.div
         style={{ x: xLeft, skewX }}
         className="whitespace-nowrap font-[Unbounded] text-lg sm:text-2xl md:text-3xl font-bold tracking-[-0.02em]"

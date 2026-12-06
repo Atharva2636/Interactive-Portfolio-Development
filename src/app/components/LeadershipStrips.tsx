@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { motion } from "motion/react"
 import { LEADERSHIP } from "../data/portfolio"
+import { playClick, playHover } from "../utils/sound"
 
 interface StripStyle {
   pillBg: string
@@ -55,9 +56,15 @@ export function LeadershipStrips() {
           <button
             key={item.title}
             type="button"
-            onClick={() => setActiveIdx(idx)}
+            onClick={() => {
+              playClick()
+              setActiveIdx(idx)
+            }}
             onPointerEnter={(e) => {
-              if (e.pointerType !== "touch") setHoveredIdx(idx)
+              if (e.pointerType !== "touch") {
+                playHover()
+                setHoveredIdx(idx)
+              }
             }}
             onPointerLeave={() => setHoveredIdx(null)}
             data-cursor="link"

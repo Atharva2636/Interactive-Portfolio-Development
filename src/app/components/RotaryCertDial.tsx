@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { CERTIFICATIONS } from "../data/portfolio"
+import { playTick } from "../utils/sound"
 
 const STEP_DEG = 360 / CERTIFICATIONS.length
 
@@ -21,6 +22,7 @@ export function RotaryCertDial() {
 
   const selectIndex = (nextIdx: number) => {
     const normalized = ((nextIdx % CERTIFICATIONS.length) + CERTIFICATIONS.length) % CERTIFICATIONS.length
+    if (normalized !== activeIndex) playTick()
     setActiveIndex(normalized)
     // Snap cleanly via shortest rotational path
     const cur = rawAngle.get()
@@ -63,6 +65,7 @@ export function RotaryCertDial() {
       ((Math.round(-nextAngle / STEP_DEG) % CERTIFICATIONS.length) + CERTIFICATIONS.length) %
       CERTIFICATIONS.length
     if (snappedIdx !== activeIndex) {
+      playTick()
       setActiveIndex(snappedIdx)
     }
   }

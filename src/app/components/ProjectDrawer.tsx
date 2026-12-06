@@ -26,7 +26,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[10040] bg-[#0D0D10]/75 backdrop-blur-sm flex justify-end"
+          className="fixed inset-0 z-[10040] bg-[#0D0D10]/85 flex justify-end"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -41,7 +41,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
             className="w-full max-w-2xl h-full bg-[#F7F5F0] text-[#111114] border-l border-[#E4DFD7] shadow-[-16px_0_48px_rgba(0,0,0,0.28)] overflow-y-auto flex flex-col justify-between"
           >
             <div>
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-5 sm:px-8 py-4 bg-[#F7F5F0]/95 backdrop-blur border-b border-[#E4DFD7]">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-5 sm:px-8 py-4 bg-[#F7F5F0] border-b border-[#E4DFD7]">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="font-[JetBrains_Mono] text-xs px-2.5 py-1 rounded-full bg-[#111114] text-[#F8F7F4]">
                     {project.n}

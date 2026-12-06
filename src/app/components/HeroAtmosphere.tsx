@@ -26,16 +26,17 @@ export function HeroAtmosphere() {
 
     let w = 1440
     let h = 900
-    const pointer = { x: 0.65, y: 0.45, tx: 0.65, ty: 0.45, active: false }
+    const pointer = { x: 0.5, y: 0.45, tx: 0.5, ty: 0.45, active: false }
     let scrollFactor = 0
+    let lastScrollY = window.scrollY
+    let scrollVelocity = 0
     let particles: FerroParticle[] = []
 
     const seedParticles = (width: number, height: number) => {
       const isMobile = width < 768
-      const count = isMobile ? 70 : 140
+      const count = isMobile ? 65 : 130
       const next: FerroParticle[] = []
       for (let i = 0; i < count; i++) {
-        // Cluster particles organically along diagonal studio stream & around portrait zone
         const u = Math.random()
         const v = Math.random()
         const bx = u * width
@@ -48,8 +49,8 @@ export function HeroAtmosphere() {
           vy: 0,
           baseX: bx,
           baseY: by,
-          size: isMobile ? 1.1 + r * 1.8 : 1.3 + r * 2.1,
-          hue: r > 0.85 ? "crimson" : r > 0.4 ? "gold" : "amber",
+          size: isMobile ? 1.1 + r * 1.7 : 1.3 + r * 2.0,
+          hue: r > 0.84 ? "crimson" : r > 0.38 ? "gold" : "amber",
           phase: Math.random() * Math.PI * 2,
         })
       }
@@ -85,7 +86,10 @@ export function HeroAtmosphere() {
     }
 
     const onScroll = () => {
-      scrollFactor = Math.min(1.5, window.scrollY / Math.max(window.innerHeight, 600))
+      const curY = window.scrollY
+      scrollVelocity = Math.max(-45, Math.min(45, (curY - lastScrollY) * 0.65))
+      lastScrollY = curY
+      scrollFactor = Math.min(1.5, curY / Math.max(window.innerHeight, 600))
     }
 
     window.addEventListener("pointermove", onMove, { passive: true })
@@ -104,6 +108,7 @@ export function HeroAtmosphere() {
       const t = (now - start) * 0.001
       const dt = Math.max(0.4, Math.min((now - lastTime) / 16.667, 2.0))
       lastTime = now
+      scrollVelocity *= Math.pow(0.88, dt)
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       if (gyroRef.current.active) {
@@ -121,9 +126,9 @@ export function HeroAtmosphere() {
 
       const isMobile = w < 768
 
-      // 1. Volumetric Studio Light Beams (slow-sweeping warm amber & subtle crimson cones)
+      // 1. Volumetric Studio Light Beams
       const beamSweep = Math.sin(t * 0.28) * (w * 0.08)
-      const beamOriginX = w * (isMobile ? 0.85 : 0.82) + beamSweep
+      const beamOriginX = w * 0.8 + beamSweep
       const beamOriginY = -h * 0.15
 
       ctx.save()
@@ -140,7 +145,6 @@ export function HeroAtmosphere() {
       ctx.fillStyle = gBeam1
       ctx.fill()
 
-      // Subtle crimson cross-beam
       ctx.beginPath()
       const cOriginX = w * 0.15 - beamSweep * 0.6
       ctx.moveTo(cOriginX - w * 0.08, -h * 0.1)
@@ -156,19 +160,46 @@ export function HeroAtmosphere() {
       ctx.fill()
       ctx.restore()
 
-      // 2. Warm ambient focal glow behind portrait
+      // 2. Active Theory-style subtle liquid chromatic wave contours (shift with pointer + scroll velocity)
+      const waveCenterY = h * (isMobile ? 0.56 : 0.58) + (pointer.y - 0.5) * 45 + scrollVelocity * 1.2
+      const chromaticBands = [
+        { color: "rgba(245, 158, 11, 0.14)", amp: 24, phase: 0, width: 1.6, shift: -scrollVelocity * 0.35 },
+        { color: "rgba(220, 38, 38, 0.10)", amp: 30, phase: 1.4, width: 1.2, shift: scrollVelocity * 0.45 },
+        { color: "rgba(16, 185, 129, 0.08)", amp: 20, phase: 2.7, width: 1.1, shift: scrollVelocity * 0.2 },
+      ]
+      const segs = isMobile ? 28 : 48
+      for (let b = 0; b < chromaticBands.length; b++) {
+        const band = chromaticBands[b]
+        ctx.beginPath()
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs
+          const x = u * w
+          const y =
+            waveCenterY +
+            band.shift +
+            Math.sin(u * Math.PI * 3 + t * 0.8 + band.phase) * band.amp +
+            Math.cos(u * Math.PI * 2 - t * 0.5 + pointer.x * 2.2) * (band.amp * 0.55)
+          if (s === 0) ctx.moveTo(x, y)
+          else ctx.lineTo(x, y)
+        }
+        ctx.strokeStyle = band.color
+        ctx.lineWidth = band.width
+        ctx.stroke()
+      }
+
+      // 3. Central focal radial warmth anchored behind centered showcase stage
       const px = pointer.x * w
       const py = pointer.y * h
-      const glowX = w * (isMobile ? 0.5 : 0.73) + (pointer.x - 0.5) * 40
-      const glowY = h * (isMobile ? 0.42 : 0.48) + scrollFactor * 28
-      const gGlow = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, Math.max(w, h) * 0.48)
-      gGlow.addColorStop(0, "rgba(217, 119, 6, 0.22)")
-      gGlow.addColorStop(0.5, "rgba(245, 158, 11, 0.06)")
+      const glowX = w * 0.5 + (pointer.x - 0.5) * 50
+      const glowY = h * (isMobile ? 0.56 : 0.58) + scrollFactor * 24
+      const gGlow = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, Math.max(w, h) * 0.44)
+      gGlow.addColorStop(0, "rgba(217, 119, 6, 0.20)")
+      gGlow.addColorStop(0.5, "rgba(220, 38, 38, 0.06)")
       gGlow.addColorStop(1, "rgba(13, 13, 16, 0)")
       ctx.fillStyle = gGlow
       ctx.fillRect(0, 0, w, h)
 
-      // 3. Ultra-fine architectural grid
+      // 4. Ultra-fine architectural grid
       const step = isMobile ? 46 : 60
       ctx.strokeStyle = "rgba(248, 247, 244, 0.035)"
       ctx.lineWidth = 1
@@ -183,27 +214,23 @@ export function HeroAtmosphere() {
       }
       ctx.stroke()
 
-      // 4. Liquid-Gold Ferrofluid Particles (swirling & parting organically around pointer/gyro)
-      const repelRadius = isMobile ? 105 : 155
+      // 5. Liquid-Gold Ferrofluid Particles
+      const repelRadius = isMobile ? 95 : 150
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i]
-        // Organic magnetic swirl force
         const swirlAngle = Math.sin(p.baseX * 0.004 + t * 0.55) + Math.cos(p.baseY * 0.004 - t * 0.45)
         const targetX = p.baseX + Math.cos(swirlAngle + p.phase) * 18
         const targetY = p.baseY + Math.sin(swirlAngle + p.phase) * 14 + scrollFactor * 16
 
-        // Spring back toward fluid field position
         p.vx += (targetX - p.x) * 0.015 * dt
         p.vy += (targetY - p.y) * 0.015 * dt
 
-        // Ferrofluid parting / tangential swirl around cursor or touch/gyro point
         if (pointer.active) {
           const dx = p.x - px
           const dy = p.y - py
           const dist = Math.hypot(dx, dy)
           if (dist < repelRadius && dist > 0.5) {
-            const strength = (1 - dist / repelRadius)
-            // Radial part + subtle magnetic vortex swirl
+            const strength = 1 - dist / repelRadius
             p.vx += ((dx / dist) * 1.4 - (dy / dist) * 0.85) * strength * dt
             p.vy += ((dy / dist) * 1.4 + (dx / dist) * 0.85) * strength * dt
           }
@@ -249,13 +276,6 @@ export function HeroAtmosphere() {
   return (
     <div ref={wrapRef} aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
       <canvas ref={canvasRef} className="block w-full h-full" />
-      <div
-        className="absolute inset-0 opacity-[0.045] mix-blend-overlay"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence baseFrequency='0.85' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")",
-        }}
-      />
     </div>
   )
 }

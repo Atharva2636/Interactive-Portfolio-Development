@@ -1,81 +1,233 @@
-import { useEffect, useRef, useState } from "react"
-import {
-  motion,
-  useMotionValue,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react"
+import { useEffect, useRef } from "react"
+import { motion, useScroll, useSpring, useTransform } from "motion/react"
 import { ArrowDown, Copy, Search } from "lucide-react"
-import profile from "../../../imports/nobg.png"
-import { ImageWithFallback } from "../figma/ImageWithFallback"
+import { IDENTITY, ProjectItem } from "../../data/portfolio"
+import { useInViewActive } from "../../lib/useInViewActive"
+import { scrollToSection } from "../../lib/useLenis"
+import { playClick, playHover, playWhoosh } from "../../utils/sound"
 import { HeroAtmosphere } from "../HeroAtmosphere"
 import { Magnetic } from "../MagneticButton"
+import { OrbitShowcase } from "../OrbitShowcase"
 import { SplitFlapText } from "../SplitFlapText"
 import { StudioSpotlight } from "../StudioSpotlight"
-import { IDENTITY } from "../../data/portfolio"
 import { useToast } from "../ToastProvider"
-import { scrollToSection } from "../../lib/useLenis"
 
-export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
-  const root = useRef<HTMLElement>(null!)
-  const { copyText } = useToast()
-  const [finePointer, setFinePointer] = useState(false)
+const HERO_CHIPS = [
+  {
+    label: "9.24 · SFIT B.Tech",
+    cls: "border-white/15 bg-white/[0.06] text-[#F8F7F4]",
+  },
+  {
+    label: "7.00 · IIT-M BS",
+    cls: "border-[#F59E0B]/40 bg-[#D97706]/18 text-[#FCD34D] font-medium",
+  },
+  {
+    label: IDENTITY.availability,
+    cls: "border-[#059669]/45 bg-[#059669]/18 text-[#6EE7B7] font-medium",
+  },
+]
+
+interface ChipPhysics {
+  dx: number
+  dy: number
+  vx: number
+  vy: number
+  dragging: boolean
+  pointerId: number
+  lastX: number
+  lastY: number
+}
+
+function FloatingHeroChips({ zeroGravity }: { zeroGravity: boolean }) {
+  const { ref: bayRef, active, activeRef } = useInViewActive<HTMLDivElement>("60px 0px")
+  const chipRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const physRef = useRef<ChipPhysics[]>(
+    HERO_CHIPS.map(() => ({
+      dx: 0,
+      dy: 0,
+      vx: 0,
+      vy: 0,
+      dragging: false,
+      pointerId: -1,
+      lastX: 0,
+      lastY: 0,
+    }))
+  )
+  const zeroRef = useRef(zeroGravity)
+  zeroRef.current = zeroGravity
+
+  const prevZero = useRef(zeroGravity)
+  useEffect(() => {
+    const prev = prevZero.current
+    prevZero.current = zeroGravity
+    if (zeroGravity && !prev) {
+      physRef.current.forEach((p, idx) => {
+        p.vx = (idx - 1) * 1.6 + (idx % 2 === 0 ? 0.9 : -0.9)
+        p.vy = -1.8 - idx * 0.45
+      })
+    }
+  }, [zeroGravity])
 
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px) and (pointer: fine) and (hover: hover)")
-    const sync = () => setFinePointer(window.innerWidth >= 1024 && mq.matches)
-    sync()
-    mq.addEventListener("change", sync)
-    window.addEventListener("resize", sync, { passive: true })
-    return () => {
-      mq.removeEventListener("change", sync)
-      window.removeEventListener("resize", sync)
+    let raf = 0
+    let lastTime = performance.now()
+
+    const step = (now: number) => {
+      if (!activeRef.current) return
+      const dt = Math.max(0.4, Math.min((now - lastTime) / 16.667, 2.0))
+      lastTime = now
+
+      for (let i = 0; i < physRef.current.length; i++) {
+        const p = physRef.current[i]
+        const el = chipRefs.current[i]
+        if (!el) continue
+
+        if (zeroRef.current) {
+          if (!p.dragging) {
+            p.vx += Math.sin(now * 0.0011 + i * 2.1) * 0.015 * dt
+            p.vy += Math.cos(now * 0.0009 + i * 1.4) * 0.015 * dt
+            p.vx *= Math.pow(0.99, dt)
+            p.vy *= Math.pow(0.99, dt)
+            p.dx += p.vx * dt
+            p.dy += p.vy * dt
+
+            // Bounce softly within hero lower band
+            if (p.dx < -90) {
+              p.dx = -90
+              p.vx = Math.abs(p.vx) * 0.85
+            } else if (p.dx > 90) {
+              p.dx = 90
+              p.vx = -Math.abs(p.vx) * 0.85
+            }
+            if (p.dy < -130) {
+              p.dy = -130
+              p.vy = Math.abs(p.vy) * 0.85
+            } else if (p.dy > 24) {
+              p.dy = 24
+              p.vy = -Math.abs(p.vy) * 0.85
+            }
+          }
+          el.style.transform = `translate3d(${p.dx.toFixed(1)}px, ${p.dy.toFixed(1)}px, 0)`
+        } else {
+          p.dx += (0 - p.dx) * 0.16 * dt
+          p.dy += (0 - p.dy) * 0.16 * dt
+          if (Math.abs(p.dx) < 0.2 && Math.abs(p.dy) < 0.2) {
+            p.dx = 0
+            p.dy = 0
+            p.vx = 0
+            p.vy = 0
+            el.style.transform = "translate3d(0px, 0px, 0)"
+          } else {
+            el.style.transform = `translate3d(${p.dx.toFixed(1)}px, ${p.dy.toFixed(1)}px, 0)`
+          }
+        }
+      }
+
+      raf = requestAnimationFrame(step)
     }
-  }, [])
+
+    if (active) {
+      lastTime = performance.now()
+      raf = requestAnimationFrame(step)
+    }
+
+    return () => cancelAnimationFrame(raf)
+  }, [active, activeRef])
+
+  const onChipDown = (i: number, e: React.PointerEvent<HTMLSpanElement>) => {
+    if (!zeroRef.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p = physRef.current[i]
+    p.dragging = true
+    p.pointerId = e.pointerId
+    p.lastX = e.clientX
+    p.lastY = e.clientY
+    p.vx = 0
+    p.vy = 0
+    playClick()
+  }
+
+  const onChipMove = (i: number, e: React.PointerEvent<HTMLSpanElement>) => {
+    const p = physRef.current[i]
+    if (!p.dragging || p.pointerId !== e.pointerId) return
+    const dx = e.clientX - p.lastX
+    const dy = e.clientY - p.lastY
+    p.lastX = e.clientX
+    p.lastY = e.clientY
+    p.dx = Math.max(-140, Math.min(140, p.dx + dx))
+    p.dy = Math.max(-180, Math.min(36, p.dy + dy))
+    p.vx = Math.max(-14, Math.min(14, dx * 0.9))
+    p.vy = Math.max(-14, Math.min(14, dy * 0.9))
+  }
+
+  const onChipUp = (i: number, e: React.PointerEvent<HTMLSpanElement>) => {
+    const p = physRef.current[i]
+    if (!p.dragging) return
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {}
+    p.dragging = false
+  }
+
+  return (
+    <div
+      ref={bayRef}
+      className="md:col-span-6 flex flex-wrap gap-2 justify-start md:justify-end text-[11px] tracking-[0.06em] uppercase font-[JetBrains_Mono]"
+    >
+      {HERO_CHIPS.map((chip, idx) => (
+        <span
+          key={chip.label}
+          ref={(el) => {
+            chipRefs.current[idx] = el
+          }}
+          onPointerDown={(e) => onChipDown(idx, e)}
+          onPointerMove={(e) => onChipMove(idx, e)}
+          onPointerUp={(e) => onChipUp(idx, e)}
+          onPointerCancel={(e) => onChipUp(idx, e)}
+          data-cursor={zeroGravity ? "drag" : undefined}
+          style={{ touchAction: zeroGravity ? "none" : "auto" }}
+          className={`min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border select-none ${chip.cls} ${
+            zeroGravity ? "cursor-grab active:cursor-grabbing shadow-lg" : ""
+          }`}
+        >
+          {chip.label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function Hero({
+  onOpenCommand,
+  onSelectProject,
+  zeroGravity,
+}: {
+  onOpenCommand: () => void
+  onSelectProject: (project: ProjectItem) => void
+  zeroGravity: boolean
+}) {
+  const root = useRef<HTMLElement>(null!)
+  const { copyText } = useToast()
 
   const { scrollYProgress } = useScroll({
     target: root,
     offset: ["start start", "end start"],
   })
   const smoothScroll = useSpring(scrollYProgress, { stiffness: 150, damping: 24 })
-  const titleScrollY = useTransform(smoothScroll, [0, 1], [0, 64])
-  const titleScrollX = useTransform(smoothScroll, [0, 1], [0, -22])
-  const portraitScrollY = useTransform(smoothScroll, [0, 1], [0, 86])
-
-  const mx = useMotionValue(0)
-  const my = useMotionValue(0)
-  const sx = useSpring(mx, { stiffness: 120, damping: 20, mass: 1 })
-  const sy = useSpring(my, { stiffness: 120, damping: 20, mass: 1 })
-  const tx = useTransform(sx, [-0.5, 0.5], [-14, 14])
-  const ty = useTransform(sy, [-0.5, 0.5], [-8, 8])
-  const headX = useTransform(sx, [-0.5, 0.5], [8, -8])
-
-  const onMove = (e: React.PointerEvent) => {
-    if (!finePointer || e.pointerType === "touch") return
-    const r = root.current.getBoundingClientRect()
-    mx.set((e.clientX - r.left) / r.width - 0.5)
-    my.set((e.clientY - r.top) / r.height - 0.5)
-  }
-
-  const onLeave = () => {
-    mx.set(0)
-    my.set(0)
-  }
+  const titleScrollY = useTransform(smoothScroll, [0, 1], [0, 42])
 
   return (
     <section
       id="hero"
       ref={root}
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-18 sm:pt-24 md:pt-26 pb-7 md:pb-12 md:min-h-[92svh] flex flex-col justify-between"
+      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-18 sm:pt-22 md:pt-24 pb-8 md:pb-12 flex flex-col justify-between gap-4 sm:gap-5"
     >
       <HeroAtmosphere />
       <StudioSpotlight tint="rgba(245, 158, 11, 0.12)" />
 
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
-        <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.06em] uppercase font-[JetBrains_Mono] text-[#A19E95] mb-2.5 sm:mb-5">
+      {/* Top Editorial Eyebrow + Headline */}
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
+        <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.06em] uppercase font-[JetBrains_Mono] text-[#A19E95] mb-2 sm:mb-3">
           <span className="inline-block w-2 h-2 rounded-full bg-[#F59E0B]" />
           <SplitFlapText text={IDENTITY.title.toUpperCase()} className="text-[#F8F7F4]" />
           <span className="text-white/25">·</span>
@@ -83,11 +235,7 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
         </div>
 
         <motion.h1
-          style={
-            finePointer
-              ? { x: headX, y: titleScrollY }
-              : { y: titleScrollY, x: titleScrollX }
-          }
+          style={{ y: titleScrollY }}
           className="font-[Unbounded] leading-[0.88] tracking-[-0.04em] max-w-full"
           data-cursor="text"
         >
@@ -97,7 +245,7 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
               animate={{ y: "0%" }}
               transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.04 }}
               className="block whitespace-nowrap text-[#F8F7F4]"
-              style={{ fontSize: "clamp(36px, 11vw, 184px)", fontWeight: 800 }}
+              style={{ fontSize: "clamp(36px, 9.8vw, 152px)", fontWeight: 800 }}
             >
               {IDENTITY.firstName}
             </motion.span>
@@ -109,7 +257,7 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
               transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.12 }}
               className="block italic whitespace-nowrap text-[#F59E0B]"
               style={{
-                fontSize: "clamp(26px, 9vw, 158px)",
+                fontSize: "clamp(26px, 8vw, 128px)",
                 fontWeight: 700,
               }}
             >
@@ -119,29 +267,13 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
         </motion.h1>
       </div>
 
-      {/* Clean cutout portrait (NO blur box behind it) */}
-      <motion.div
-        style={
-          finePointer
-            ? { x: tx, y: portraitScrollY }
-            : { y: portraitScrollY }
-        }
-        className="relative mx-auto mt-1 mb-1 w-[78vw] max-w-[300px] sm:w-[54vw] sm:max-w-[330px] md:my-0 md:mx-0 md:absolute md:right-[4%] lg:right-[6%] md:top-[16%] md:w-[30vw] md:max-w-[430px] md:aspect-[4/5] z-20 pointer-events-none"
-      >
-        <motion.div style={finePointer ? { y: ty } : undefined} className="w-full h-full">
-          <ImageWithFallback
-            src={profile}
-            alt="Atharva Somwanshi portrait"
-            className="w-full h-full object-contain object-bottom drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"
-            style={{
-              maskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
-            }}
-          />
-        </motion.div>
-      </motion.div>
+      {/* 6G Studio-Inspired Centered Spatial Stage + 3D Orbiting Projects + Right Category Index */}
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
+        <OrbitShowcase zeroGravity={zeroGravity} onSelectProject={onSelectProject} />
+      </div>
 
-      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 mt-1 md:mt-14">
+      {/* Bottom Summary, Actions & Zero-Gravity Interactive Chips */}
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 pt-1">
         <div className="grid md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-6 space-y-3.5">
             <p
@@ -154,7 +286,13 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
               <Magnetic strength={0.25}>
                 <button
                   type="button"
-                  onClick={() => scrollToSection("work")}
+                  onClick={() => {
+                    playClick()
+                    scrollToSection("work")
+                  }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== "touch") playHover()
+                  }}
                   data-cursor="link"
                   className="group relative overflow-hidden min-h-[44px] px-5 py-2.5 rounded-full bg-[#D97706] text-[#0D0D10] hover:bg-[#F59E0B] text-xs font-bold tracking-[0.06em] uppercase inline-flex items-center gap-2 transition-colors"
                 >
@@ -169,7 +307,13 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
 
               <button
                 type="button"
-                onClick={() => copyText(IDENTITY.email, "Email")}
+                onClick={() => {
+                  playClick()
+                  copyText(IDENTITY.email, "Email")
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== "touch") playHover()
+                }}
                 data-cursor="link"
                 className="min-h-[44px] px-4 py-2.5 rounded-full border border-white/15 bg-white/[0.05] hover:border-[#F59E0B]/70 text-xs font-[JetBrains_Mono] text-[#F8F7F4] inline-flex items-center gap-2 transition-colors"
               >
@@ -179,7 +323,14 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
 
               <button
                 type="button"
-                onClick={onOpenCommand}
+                onClick={() => {
+                  playClick()
+                  playWhoosh()
+                  onOpenCommand()
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== "touch") playHover()
+                }}
                 data-cursor="link"
                 className="min-h-[44px] px-4 py-2.5 rounded-full border border-white/15 bg-white/[0.04] hover:border-[#4F46E5] text-xs font-[JetBrains_Mono] text-[#A19E95] hover:text-[#F8F7F4] hidden sm:inline-flex items-center gap-2 transition-colors"
               >
@@ -189,17 +340,7 @@ export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
             </div>
           </div>
 
-          <div className="md:col-span-6 flex flex-wrap gap-2 justify-start md:justify-end text-[11px] tracking-[0.06em] uppercase font-[JetBrains_Mono]">
-            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.05] text-[#F8F7F4]">
-              9.24 · SFIT B.Tech
-            </span>
-            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-[#F59E0B]/35 bg-[#D97706]/15 text-[#FCD34D] font-medium">
-              7.00 · IIT-M BS
-            </span>
-            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-[#059669]/40 bg-[#059669]/15 text-[#6EE7B7] font-medium">
-              {IDENTITY.availability}
-            </span>
-          </div>
+          <FloatingHeroChips zeroGravity={zeroGravity} />
         </div>
       </div>
     </section>

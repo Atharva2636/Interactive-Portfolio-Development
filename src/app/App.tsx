@@ -16,15 +16,28 @@ import { Experience } from "./components/sections/Experience"
 import { Projects } from "./components/sections/Projects"
 import { Skills } from "./components/sections/Skills"
 import { Contact } from "./components/sections/Contact"
+import { ZeroGravityToggle } from "./components/ZeroGravityToggle"
 import { ProjectItem } from "./data/portfolio"
 import { useLenis } from "./lib/useLenis"
+import { playWhoosh } from "./utils/sound"
 
 export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null)
+  const [zeroGravity, setZeroGravity] = useState(false)
 
   useLenis()
+
+  const handleOpenProject = (project: ProjectItem) => {
+    playWhoosh()
+    setSelectedProject(project)
+  }
+
+  const handleCommandChange = (next: boolean) => {
+    if (next && !commandOpen) playWhoosh()
+    setCommandOpen(next)
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -34,12 +47,16 @@ export default function App() {
           <ScrollProgress />
           {!loaded && <Loader onDone={() => setLoaded(true)} />}
 
-          <Navbar onOpenCommand={() => setCommandOpen(true)} />
+          <Navbar onOpenCommand={() => handleCommandChange(true)} />
+          <ZeroGravityToggle
+            active={zeroGravity}
+            onToggle={() => setZeroGravity((v) => !v)}
+          />
 
           <CommandPalette
             open={commandOpen}
-            onOpenChange={setCommandOpen}
-            onSelectProject={setSelectedProject}
+            onOpenChange={handleCommandChange}
+            onSelectProject={handleOpenProject}
           />
 
           <ProjectDrawer
@@ -48,7 +65,11 @@ export default function App() {
           />
 
           <main className="relative">
-            <Hero onOpenCommand={() => setCommandOpen(true)} />
+            <Hero
+              onOpenCommand={() => handleCommandChange(true)}
+              onSelectProject={handleOpenProject}
+              zeroGravity={zeroGravity}
+            />
             <PluckableString bg="#0D0D10" strokeColor="#F59E0B" idleColor="rgba(245, 158, 11, 0.3)" />
             <LanyardBadge />
             <ScrollScrubBand
@@ -58,7 +79,7 @@ export default function App() {
             <About />
             <Experience />
             <PluckableString bg="#0D0D10" strokeColor="#DC2626" idleColor="rgba(220, 38, 38, 0.32)" />
-            <Projects onSelectProject={setSelectedProject} />
+            <Projects onSelectProject={handleOpenProject} />
             <Skills />
             <PluckableString bg="#0D0D10" strokeColor="#F59E0B" idleColor="rgba(245, 158, 11, 0.32)" />
             <Contact />

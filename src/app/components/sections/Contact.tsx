@@ -6,6 +6,7 @@ import { useInViewActive } from "../../lib/useInViewActive"
 import { Magnetic } from "../MagneticButton"
 import { MumbaiClock } from "../MumbaiClock"
 import { ScrollHeaderParallax } from "../Reveal"
+import { playClick, playHover } from "../../utils/sound"
 import { SignalFieldCanvas, type SignalFieldHandle } from "../SignalFieldCanvas"
 import { SplitFlapText } from "../SplitFlapText"
 import { StudioSpotlight } from "../StudioSpotlight"
@@ -246,8 +247,14 @@ export function Contact() {
                   as="a"
                   href={`mailto:${IDENTITY.email}`}
                   glowColor="rgba(255, 255, 255, 0.72)"
-                  onHoverPulse={(e) => firePulseFromEvent(e, "amber")}
-                  onClick={(e) => firePulseFromEvent(e, "amber")}
+                  onHoverPulse={(e) => {
+                    playHover()
+                    firePulseFromEvent(e, "amber")
+                  }}
+                  onClick={(e) => {
+                    playClick()
+                    firePulseFromEvent(e, "amber")
+                  }}
                   className="group min-h-[48px] inline-flex items-center px-6 py-3 bg-[#D97706] text-[#0D0D10] hover:bg-[#F59E0B] text-xs sm:text-sm font-bold tracking-[0.06em] uppercase transition-colors shadow-[0_12px_30px_rgba(217,119,6,0.28)]"
                 >
                   <Mail className="w-4 h-4" />
@@ -259,12 +266,16 @@ export function Contact() {
               <Magnetic strength={0.18}>
                 <SpecularAction
                   glowColor="rgba(245, 158, 11, 0.55)"
-                  onHoverPulse={(e) => firePulseFromEvent(e, "crimson")}
+                  onHoverPulse={(e) => {
+                    playHover()
+                    firePulseFromEvent(e, "crimson")
+                  }}
                   onClick={(e) => {
+                    playClick()
                     firePulseFromEvent(e, "amber")
                     copyText(IDENTITY.email, "Email")
                   }}
-                  className="min-h-[48px] inline-flex items-center px-5 py-3 border border-white/20 bg-white/[0.06] hover:border-[#F59E0B] text-xs font-[JetBrains_Mono] text-[#F8F7F4] transition-colors backdrop-blur-xs"
+                  className="min-h-[48px] inline-flex items-center px-5 py-3 border border-white/20 bg-[#18181D] hover:border-[#F59E0B] text-xs font-[JetBrains_Mono] text-[#F8F7F4] transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5 text-[#F59E0B]" />
                   <span>Copy Email</span>
@@ -274,12 +285,16 @@ export function Contact() {
               <Magnetic strength={0.18}>
                 <SpecularAction
                   glowColor="rgba(16, 185, 129, 0.55)"
-                  onHoverPulse={(e) => firePulseFromEvent(e, "emerald")}
+                  onHoverPulse={(e) => {
+                    playHover()
+                    firePulseFromEvent(e, "emerald")
+                  }}
                   onClick={(e) => {
+                    playClick()
                     firePulseFromEvent(e, "emerald")
                     copyText(IDENTITY.phone, "Phone")
                   }}
-                  className="min-h-[48px] inline-flex items-center px-5 py-3 border border-white/20 bg-white/[0.06] hover:border-[#10B981] text-xs font-[JetBrains_Mono] text-[#F8F7F4] transition-colors backdrop-blur-xs"
+                  className="min-h-[48px] inline-flex items-center px-5 py-3 border border-white/20 bg-[#18181D] hover:border-[#10B981] text-xs font-[JetBrains_Mono] text-[#F8F7F4] transition-colors"
                 >
                   <Phone className="w-3.5 h-3.5 text-[#10B981]" />
                   <span>Copy Phone</span>

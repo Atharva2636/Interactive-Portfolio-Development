@@ -70,7 +70,7 @@ export function CommandPalette({ open, onOpenChange, onSelectProject }: CommandP
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[10030] flex items-start justify-center pt-[10vh] sm:pt-[14vh] px-4 bg-[#0D0D10]/75 backdrop-blur-sm"
+          className="fixed inset-0 z-[10030] flex items-start justify-center pt-[10vh] sm:pt-[14vh] px-4 bg-[#0D0D10]/85"
           onClick={() => onOpenChange(false)}
           role="dialog"
           aria-modal="true"

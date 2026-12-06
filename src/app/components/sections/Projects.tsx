@@ -60,8 +60,8 @@ function StickyProjectCard({
     down: false,
     x: 0,
     y: 0,
-    scrollY: 0,
     moved: false,
+    handledByPointerUp: false,
   })
   const { scrollYProgress } = useScroll({
     target: cardRef,
@@ -93,17 +93,14 @@ function StickyProjectCard({
             down: true,
             x: e.clientX,
             y: e.clientY,
-            scrollY: window.scrollY,
             moved: false,
+            handledByPointerUp: false,
           }
         }}
         onPointerMove={(e) => {
           const g = pointerGuardRef.current
           if (!g.down) return
-          if (
-            Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 8 ||
-            Math.abs(window.scrollY - g.scrollY) >= 4
-          ) {
+          if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 12) {
             g.moved = true
           }
         }}
@@ -116,11 +113,24 @@ function StickyProjectCard({
           if (!g.down) return
           g.down = false
           const dist = Math.hypot(e.clientX - g.x, e.clientY - g.y)
-          const scrolled = Math.abs(window.scrollY - g.scrollY)
-          if (!g.moved && dist < 8 && scrolled < 4) {
+          if (!g.moved && dist <= 12) {
+            g.handledByPointerUp = true
             playClick()
             onSelect(p)
           }
+        }}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a, button")) return
+          const g = pointerGuardRef.current
+          if (g.handledByPointerUp) {
+            g.handledByPointerUp = false
+            return
+          }
+          if (!g.moved) {
+            playClick()
+            onSelect(p)
+          }
+          g.moved = false
         }}
         role="button"
         tabIndex={0}

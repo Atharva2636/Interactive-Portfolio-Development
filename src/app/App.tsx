@@ -16,7 +16,6 @@ import { Experience } from "./components/sections/Experience"
 import { Projects } from "./components/sections/Projects"
 import { Skills } from "./components/sections/Skills"
 import { Contact } from "./components/sections/Contact"
-import { ZeroGravityToggle } from "./components/ZeroGravityToggle"
 import { ProjectItem } from "./data/portfolio"
 import { useLenis } from "./lib/useLenis"
 import { playWhoosh } from "./utils/sound"
@@ -48,10 +47,6 @@ export default function App() {
           {!loaded && <Loader onDone={() => setLoaded(true)} />}
 
           <Navbar onOpenCommand={() => handleCommandChange(true)} />
-          <ZeroGravityToggle
-            active={zeroGravity}
-            onToggle={() => setZeroGravity((v) => !v)}
-          />
 
           <CommandPalette
             open={commandOpen}
@@ -72,6 +67,7 @@ export default function App() {
               onOpenCommand={() => handleCommandChange(true)}
               onSelectProject={handleOpenProject}
               zeroGravity={zeroGravity}
+              onToggleZeroGravity={() => setZeroGravity((v) => !v)}
             />
             <PluckableString bg="#0D0D10" strokeColor="#F59E0B" idleColor="rgba(245, 158, 11, 0.3)" />
             <LanyardBadge />

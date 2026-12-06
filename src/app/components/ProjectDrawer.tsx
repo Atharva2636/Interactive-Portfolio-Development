@@ -36,7 +36,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 340, damping: 34 }}
+            transition={{ type: "spring", stiffness: 440, damping: 38 }}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-2xl h-full bg-[#F7F5F0] text-[#111114] border-l border-[#E4DFD7] shadow-[-16px_0_48px_rgba(0,0,0,0.28)] overflow-y-auto flex flex-col justify-between"
           >

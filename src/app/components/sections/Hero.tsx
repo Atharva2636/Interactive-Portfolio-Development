@@ -11,6 +11,7 @@ import { OrbitShowcase } from "../OrbitShowcase"
 import { SplitFlapText } from "../SplitFlapText"
 import { StudioSpotlight } from "../StudioSpotlight"
 import { useToast } from "../ToastProvider"
+import { ZeroGravityToggle } from "../ZeroGravityToggle"
 
 const HERO_CHIPS = [
   {
@@ -201,10 +202,12 @@ export function Hero({
   onOpenCommand,
   onSelectProject,
   zeroGravity,
+  onToggleZeroGravity,
 }: {
   onOpenCommand: () => void
   onSelectProject: (project: ProjectItem) => void
   zeroGravity: boolean
+  onToggleZeroGravity: () => void
 }) {
   const root = useRef<HTMLElement>(null!)
   const { copyText } = useToast()
@@ -220,11 +223,12 @@ export function Hero({
     <section
       id="hero"
       ref={root}
-      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-16 sm:pt-19 md:pt-20 pb-6 md:pb-8 flex flex-col justify-between gap-1 sm:gap-2"
+      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-16 sm:pt-19 md:pt-20 pb-16 sm:pb-14 md:pb-9 flex flex-col justify-between gap-1 sm:gap-2"
       style={{ touchAction: zeroGravity ? "auto" : "pan-y" }}
     >
       <HeroAtmosphere />
       <StudioSpotlight tint="rgba(245, 158, 11, 0.12)" />
+      <ZeroGravityToggle active={zeroGravity} onToggle={onToggleZeroGravity} />
 
       {/* Top Editorial Eyebrow + Headline */}
       <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">

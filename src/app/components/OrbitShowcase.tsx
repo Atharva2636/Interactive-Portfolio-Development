@@ -44,7 +44,6 @@ interface CardBody {
   pointerId: number
   startClientX: number
   startClientY: number
-  startScrollY: number
   lastClientX: number
   lastClientY: number
   moved: boolean
@@ -97,7 +96,6 @@ export function OrbitShowcase({
       pointerId: -1,
       startClientX: 0,
       startClientY: 0,
-      startScrollY: 0,
       lastClientX: 0,
       lastClientY: 0,
       moved: false,
@@ -304,10 +302,12 @@ export function OrbitShowcase({
     if (!b) return
     b.startClientX = e.clientX
     b.startClientY = e.clientY
-    b.startScrollY = window.scrollY
     b.lastClientX = e.clientX
     b.lastClientY = e.clientY
     b.moved = false
+
+    // Freeze orbit immediately on press so fast taps never miss the moving card
+    setHoveredIdx(idx)
 
     if (zeroGravRef.current) {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -322,10 +322,7 @@ export function OrbitShowcase({
     const b = bodiesRef.current[idx]
     const stage = stageRef.current
     if (!b || !stage) return
-    if (
-      Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY) >= 8 ||
-      Math.abs(window.scrollY - b.startScrollY) >= 4
-    ) {
+    if (Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY) > 12) {
       b.moved = true
     }
     if (!b.dragging || b.pointerId !== e.pointerId) return
@@ -348,6 +345,7 @@ export function OrbitShowcase({
 
   const onCardPointerCancel = (idx: number, e: React.PointerEvent<HTMLButtonElement>) => {
     const b = bodiesRef.current[idx]
+    setHoveredIdx((prev) => (prev === idx ? null : prev))
     if (!b) return
     b.moved = true
     if (b.dragging) {
@@ -360,6 +358,9 @@ export function OrbitShowcase({
 
   const onCardPointerUp = (idx: number, e: React.PointerEvent<HTMLButtonElement>) => {
     const b = bodiesRef.current[idx]
+    if (e.pointerType === "touch") {
+      setHoveredIdx((prev) => (prev === idx ? null : prev))
+    }
     if (!b) return
     if (b.dragging) {
       try {
@@ -368,8 +369,7 @@ export function OrbitShowcase({
       b.dragging = false
     }
     const dist = Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY)
-    const scrolled = Math.abs(window.scrollY - b.startScrollY)
-    if (!b.moved && dist < 8 && scrolled < 4) {
+    if (!b.moved && dist <= 12) {
       playClick()
       playWhoosh()
       onSelectProject(items[idx].project)

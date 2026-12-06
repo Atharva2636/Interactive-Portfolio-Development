@@ -1,213 +1,25 @@
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import * as THREE from "three"
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js"
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { playCarRevLaunch, playClick } from "../utils/sound"
 
 const LOADER_DURATION_MS = 3000
 
-function createSoftGlowTexture(innerRgb: string, outerRgb: string) {
+function createGlowTexture(innerRgb: string, outerRgb: string) {
   const c = document.createElement("canvas")
   c.width = 256
   c.height = 256
   const ctx = c.getContext("2d")!
-  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 126)
+  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 126)
   g.addColorStop(0, innerRgb)
-  g.addColorStop(0.45, outerRgb)
+  g.addColorStop(0.4, outerRgb)
   g.addColorStop(1, "rgba(0,0,0,0)")
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 256, 256)
   return new THREE.CanvasTexture(c)
-}
-
-function buildSupercarMesh() {
-  const car = new THREE.Group()
-
-  // Deep Glossy Metallic Rosso Corsa Paint (#9B0A16 -> #C8102E)
-  const paintMat = new THREE.MeshPhysicalMaterial({
-    color: 0xa80b18,
-    emissive: 0x240205,
-    metalness: 0.62,
-    roughness: 0.22,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-  })
-
-  const darkCarbonMat = new THREE.MeshStandardMaterial({
-    color: 0x14151a,
-    metalness: 0.35,
-    roughness: 0.45,
-  })
-
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x05060a,
-    metalness: 0.25,
-    roughness: 0.06,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-  })
-
-  const alloyMat = new THREE.MeshStandardMaterial({
-    color: 0xe4e4e7,
-    metalness: 0.85,
-    roughness: 0.2,
-  })
-
-  const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x0f0f13,
-    metalness: 0.1,
-    roughness: 0.8,
-  })
-
-  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
-  const taillightMat = new THREE.MeshBasicMaterial({ color: 0xe11d48 })
-  const caliperMat = new THREE.MeshStandardMaterial({
-    color: 0xc8102e,
-    metalness: 0.4,
-    roughness: 0.35,
-  })
-
-  // 1. Sleek Lower Aerodynamic Supercar Hull
-  const bodyShape = new THREE.Shape()
-  bodyShape.moveTo(-2.06, 0.24)
-  bodyShape.lineTo(-2.14, 0.38)
-  bodyShape.quadraticCurveTo(-1.72, 0.62, -1.04, 0.7)
-  bodyShape.lineTo(1.22, 0.72)
-  bodyShape.quadraticCurveTo(1.66, 0.76, 1.98, 0.74)
-  bodyShape.lineTo(2.06, 0.42)
-  bodyShape.lineTo(1.88, 0.24)
-  bodyShape.lineTo(-2.06, 0.24)
-
-  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
-    depth: 1.62,
-    bevelEnabled: true,
-    bevelThickness: 0.14,
-    bevelSize: 0.09,
-    bevelSegments: 12,
-    curveSegments: 40,
-  })
-  bodyGeo.translate(0, 0, -0.81)
-  bodyGeo.computeVertexNormals()
-  car.add(new THREE.Mesh(bodyGeo, paintMat))
-
-  // Flared front & rear arches
-  const frontFender = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.32, 1.94), paintMat)
-  frontFender.position.set(-1.26, 0.45, 0)
-  car.add(frontFender)
-
-  const rearFender = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.4, 2.0), paintMat)
-  rearFender.position.set(1.24, 0.5, 0)
-  car.add(rearFender)
-
-  // 2. Dark Tinted Teardrop Glass Canopy cleanly atop beltline
-  const cabinShape = new THREE.Shape()
-  cabinShape.moveTo(-0.98, 0.68)
-  cabinShape.quadraticCurveTo(-0.48, 1.07, 0.14, 1.09)
-  cabinShape.quadraticCurveTo(0.84, 1.07, 1.44, 0.72)
-  cabinShape.lineTo(-0.98, 0.68)
-
-  const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
-    depth: 1.24,
-    bevelEnabled: true,
-    bevelThickness: 0.09,
-    bevelSize: 0.06,
-    bevelSegments: 10,
-    curveSegments: 36,
-  })
-  cabinGeo.translate(0, 0, -0.62)
-  cabinGeo.computeVertexNormals()
-  car.add(new THREE.Mesh(cabinGeo, glassMat))
-
-  const roofSpine = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.05, 0.92), paintMat)
-  roofSpine.position.set(0.18, 1.09, 0)
-  car.add(roofSpine)
-
-  // Carbon aero splitter, floor tray, skirts & intakes
-  const splitter = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 1.92), darkCarbonMat)
-  splitter.position.set(-1.98, 0.21, 0)
-  car.add(splitter)
-
-  const undertray = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.06, 1.8), darkCarbonMat)
-  undertray.position.set(0.02, 0.22, 0)
-  car.add(undertray)
-
-  const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.09, 1.98), darkCarbonMat)
-  sideSkirt.position.set(0.02, 0.26, 0)
-  car.add(sideSkirt)
-
-  const scoops = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 1.94), darkCarbonMat)
-  scoops.position.set(0.46, 0.49, 0)
-  car.add(scoops)
-
-  const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.045, 1.94), darkCarbonMat)
-  wingBlade.position.set(1.94, 0.98, 0)
-  wingBlade.rotation.z = -0.1
-  car.add(wingBlade)
-
-  const pylonGeo = new THREE.BoxGeometry(0.14, 0.25, 0.045)
-  ;[-0.44, 0.44].forEach((zOff) => {
-    const pylon = new THREE.Mesh(pylonGeo, darkCarbonMat)
-    pylon.position.set(1.88, 0.85, zOff)
-    pylon.rotation.z = 0.22
-    car.add(pylon)
-  })
-
-  // Crisp White LED Headlight Blades
-  const headGeo = new THREE.BoxGeometry(0.34, 0.045, 0.32)
-  ;[-0.64, 0.64].forEach((zOff) => {
-    const hl = new THREE.Mesh(headGeo, headlightMat)
-    hl.position.set(-2.0, 0.46, zOff)
-    hl.rotation.z = 0.22
-    hl.rotation.y = zOff < 0 ? 0.16 : -0.16
-    car.add(hl)
-  })
-
-  // Red OLED Tail-Light Streak
-  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.055, 1.74), taillightMat)
-  tailBar.position.set(2.1, 0.62, 0)
-  car.add(tailBar)
-
-  // 4 Spinning Wheels (Left/Right × Front/Rear) + Brake Calipers
-  const wheels: any[] = []
-  const wheelCoords = [
-    { x: -1.26, z: 0.92, front: true },
-    { x: -1.26, z: -0.92, front: true },
-    { x: 1.24, z: 0.95, front: false },
-    { x: 1.24, z: -0.95, front: false },
-  ]
-
-  const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 28)
-  tireGeo.rotateX(Math.PI / 2)
-  const rimOuterGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.295, 20)
-  rimOuterGeo.rotateX(Math.PI / 2)
-  const spokeGeo = new THREE.BoxGeometry(0.44, 0.035, 0.305)
-  const calGeo = new THREE.BoxGeometry(0.14, 0.18, 0.08)
-
-  wheelCoords.forEach((wc) => {
-    const hub = new THREE.Group()
-    hub.position.set(wc.x, 0.36, wc.z)
-
-    const spinGroup = new THREE.Group()
-    spinGroup.add(new THREE.Mesh(tireGeo, tireMat))
-    spinGroup.add(new THREE.Mesh(rimOuterGeo, darkCarbonMat))
-
-    for (let s = 0; s < 5; s++) {
-      const spoke = new THREE.Mesh(spokeGeo, alloyMat)
-      spoke.rotation.z = (s * Math.PI) / 5
-      spinGroup.add(spoke)
-    }
-
-    hub.add(spinGroup)
-    wheels.push(spinGroup)
-
-    // Fixed Rosso brake caliper inside rim
-    const caliper = new THREE.Mesh(calGeo, caliperMat)
-    caliper.position.set(wc.front ? 0.14 : -0.14, 0.06, wc.z > 0 ? 0.05 : -0.05)
-    hub.add(caliper)
-
-    car.add(hub)
-  })
-
-  return { car, wheels }
 }
 
 export function Loader({ onDone }: { onDone: () => void }) {
@@ -227,14 +39,12 @@ export function Loader({ onDone }: { onDone: () => void }) {
 
   const ensureCarAudio = () => {
     if (startedAudioRef.current) return
-    const stop = playCarRevLaunch(2.85)
-    stopAudioRef.current = stop
-    // Only mark started if Web Audio wasn't blocked by browser policy yet
     startedAudioRef.current = true
+    stopAudioRef.current?.()
+    stopAudioRef.current = playCarRevLaunch(2.85)
   }
 
   useEffect(() => {
-    // Attempt immediate pre-warmed audio ignition; also bind first gesture while loading
     stopAudioRef.current = playCarRevLaunch(2.85)
 
     const onUnlockTap = () => {
@@ -261,7 +71,7 @@ export function Loader({ onDone }: { onDone: () => void }) {
         })
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
         renderer.toneMapping = THREE.ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1.25
+        renderer.toneMappingExposure = 1.05
         renderer.outputColorSpace = THREE.SRGBColorSpace
       } catch {
         renderer = null
@@ -270,154 +80,317 @@ export function Loader({ onDone }: { onDone: () => void }) {
 
     if (renderer && canvas) {
       const scene = new THREE.Scene()
-      scene.background = new THREE.Color(0x09090c)
-      scene.fog = new THREE.FogExp2(0x09090c, 0.065)
+      scene.background = new THREE.Color(0x060609)
+      scene.fog = new THREE.FogExp2(0x060609, 0.048)
 
-      const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100)
+      const pmrem = new THREE.PMREMGenerator(renderer)
+      const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+      scene.environment = envTex
 
-      // Pure Obsidian Studio Softboxes + Clearcoat Specular Lights (zero bright floor wash)
-      const hemi = new THREE.HemisphereLight(0xfff1dc, 0x09090c, 1.15)
-      scene.add(hemi)
+      const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 120)
 
-      const keyLight = new THREE.DirectionalLight(0xfff1dc, 3.4)
-      keyLight.position.set(-4.5, 8.5, 6.5)
+      // Showroom key light + warm bronze/amber rim light + subtle crimson fill
+      const keyLight = new THREE.DirectionalLight(0xfff4e2, 2.2)
+      keyLight.position.set(4.5, 7.5, -5.5)
       scene.add(keyLight)
 
-      const topStrip = new THREE.DirectionalLight(0xffffff, 2.2)
-      topStrip.position.set(0, 10, 2)
-      scene.add(topStrip)
-
-      const rimLight = new THREE.DirectionalLight(0xf59e0b, 2.4)
-      rimLight.position.set(6, 4.5, -5)
+      const rimLight = new THREE.DirectionalLight(0xf59e0b, 1.5)
+      rimLight.position.set(-6, 4, 5)
       scene.add(rimLight)
 
-      const crimsonFill = new THREE.PointLight(0xc8102e, 5.2, 14)
-      crimsonFill.position.set(-1.5, 1.8, 3.8)
-      scene.add(crimsonFill)
+      const crimsonAccent = new THREE.PointLight(0xc8102e, 2.8, 12)
+      crimsonAccent.position.set(2.2, 1.4, -3.4)
+      scene.add(crimsonAccent)
 
-      // Dark Obsidian Studio Floor
-      const floorGeo = new THREE.PlaneGeometry(60, 60)
+      // Dark pitch-obsidian infinity floor (MeshBasicMaterial prevents washed-out grey light glare across floor)
+      const floorGeo = new THREE.PlaneGeometry(80, 80)
       floorGeo.rotateX(-Math.PI / 2)
-      const floorMat = new THREE.MeshStandardMaterial({
-        color: 0x07070a,
-        metalness: 0.15,
-        roughness: 0.85,
+      const floorMat = new THREE.MeshBasicMaterial({
+        color: 0x060609,
       })
       scene.add(new THREE.Mesh(floorGeo, floorMat))
 
-      // Subtle radial floor underglow & soft headlight cone washes
-      const crimsonTex = createSoftGlowTexture("rgba(200, 16, 46, 0.28)", "rgba(155, 10, 22, 0.1)")
-      const tailGlowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.8, 3.6),
-        new THREE.MeshBasicMaterial({ map: crimsonTex, transparent: true, depthWrite: false })
+      // Subtle under-car showroom spotlight halo + grounded contact shadow
+      const showroomPoolTex = createGlowTexture("rgba(28, 12, 16, 0.55)", "rgba(18, 12, 10, 0.2)")
+      const showroomPool = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.2, 8.8),
+        new THREE.MeshBasicMaterial({ map: showroomPoolTex, transparent: true, depthWrite: false })
       )
-      tailGlowPlane.rotation.x = -Math.PI / 2
-      tailGlowPlane.position.set(0.4, 0.015, 0)
-      scene.add(tailGlowPlane)
+      showroomPool.rotation.x = -Math.PI / 2
+      showroomPool.position.set(0, 0.004, 0)
+      scene.add(showroomPool)
 
-      const headTex = createSoftGlowTexture("rgba(248, 250, 252, 0.26)", "rgba(245, 158, 11, 0.08)")
-      const headBeam = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.4, 3.2),
-        new THREE.MeshBasicMaterial({ map: headTex, transparent: true, depthWrite: false })
+      // Grounded soft contact shadow & headlight / tail floor light pools
+      const shadowTex = createGlowTexture("rgba(0, 0, 0, 0.92)", "rgba(0, 0, 0, 0.48)")
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.3, 5.4),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
       )
-      headBeam.rotation.x = -Math.PI / 2
-      headBeam.position.set(-3.8, 0.015, 0)
-      scene.add(headBeam)
+      shadowPlane.rotation.x = -Math.PI / 2
+      shadowPlane.position.set(0, 0.008, 0)
 
-      // Speed Streaks along the studio floor
-      const streakCount = 26
+      const headPoolTex = createGlowTexture("rgba(248, 250, 252, 0.24)", "rgba(245, 158, 11, 0.07)")
+      const headPoolPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 4.6),
+        new THREE.MeshBasicMaterial({ map: headPoolTex, transparent: true, depthWrite: false })
+      )
+      headPoolPlane.rotation.x = -Math.PI / 2
+      headPoolPlane.position.set(0, 0.012, -3.5)
+
+      const tailPoolTex = createGlowTexture("rgba(225, 29, 72, 0.3)", "rgba(155, 10, 22, 0.1)")
+      const tailPoolPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.8, 2.4),
+        new THREE.MeshBasicMaterial({ map: tailPoolTex, transparent: true, depthWrite: false })
+      )
+      tailPoolPlane.rotation.x = -Math.PI / 2
+      tailPoolPlane.position.set(0, 0.012, 2.75)
+
+      // Subtle glowing LED headlight flare sprites
+      const flareTex = createGlowTexture("rgba(255, 255, 255, 0.95)", "rgba(226, 232, 240, 0.25)")
+      const flareMat = new THREE.SpriteMaterial({
+        map: flareTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      const leftFlare = new THREE.Sprite(flareMat)
+      leftFlare.position.set(-0.74, 0.66, -1.96)
+      leftFlare.scale.set(0.75, 0.42, 1)
+      const rightFlare = new THREE.Sprite(flareMat)
+      rightFlare.position.set(0.74, 0.66, -1.96)
+      rightFlare.scale.set(0.75, 0.42, 1)
+
+      const carRig = new THREE.Group()
+      carRig.add(shadowPlane)
+      carRig.add(headPoolPlane)
+      carRig.add(tailPoolPlane)
+      carRig.add(leftFlare)
+      carRig.add(rightFlare)
+      scene.add(carRig)
+
+      // Racing floor speed streaks along Z axis
+      const streakCount = 22
       const streaks: { mesh: any; speed: number; span: number }[] = []
-      const streakGeo = new THREE.BoxGeometry(1.1, 0.012, 0.025)
+      const streakGeo = new THREE.BoxGeometry(0.024, 0.012, 1.35)
       const streakMatAmber = new THREE.MeshBasicMaterial({
         color: 0xf59e0b,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.48,
       })
       const streakMatCrimson = new THREE.MeshBasicMaterial({
         color: 0xc8102e,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.56,
       })
       for (let i = 0; i < streakCount; i++) {
         const mesh = new THREE.Mesh(streakGeo, i % 3 === 0 ? streakMatCrimson : streakMatAmber)
         mesh.position.set(
-          (Math.random() - 0.5) * 24,
-          0.02 + Math.random() * 0.55,
-          (i % 2 === 0 ? 1 : -1) * (1.8 + Math.random() * 4.5)
+          (i % 2 === 0 ? 1 : -1) * (1.7 + Math.random() * 4.2),
+          0.02 + Math.random() * 0.45,
+          (Math.random() - 0.5) * 24
         )
         scene.add(mesh)
-        streaks.push({ mesh, speed: 0.16 + Math.random() * 0.2, span: 13 })
+        streaks.push({ mesh, speed: 0.18 + Math.random() * 0.22, span: 13 })
       }
 
-      const { car, wheels } = buildSupercarMesh()
-      scene.add(car)
+      // Showroom Materials
+      const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+        color: 0x9e0b16,
+        metalness: 0.75,
+        roughness: 0.16,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 1.6,
+      })
+
+      const tintedGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x07090e,
+        metalness: 0.15,
+        roughness: 0.05,
+        transmission: 0.52,
+        transparent: true,
+        opacity: 0.78,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.8,
+      })
+
+      const darkRimMat = new THREE.MeshStandardMaterial({
+        color: 0x1f2128,
+        metalness: 0.88,
+        roughness: 0.22,
+        envMapIntensity: 1.35,
+      })
+
+      const caliperMat = new THREE.MeshStandardMaterial({
+        color: 0xc8102e,
+        metalness: 0.45,
+        roughness: 0.28,
+        envMapIntensity: 1.1,
+      })
+
+      const headlightLedMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffffff,
+        emissiveIntensity: 2.4,
+      })
+
+      const taillightLedMat = new THREE.MeshStandardMaterial({
+        color: 0xe11d48,
+        emissive: 0xe11d48,
+        emissiveIntensity: 2.5,
+      })
+
+      const wheels: any[] = []
+      let loadedRoot: any = null
+      let modelReady = false
+      let sequenceStartMs: number | null = null
+
+      const dracoLoader = new DRACOLoader()
+      dracoLoader.setDecoderPath("/draco/")
+      dracoLoader.preload()
+
+      const gltfLoader = new GLTFLoader()
+      gltfLoader.setDRACOLoader(dracoLoader)
+
+      if (canvas) canvas.dataset.ferrari = "loading"
+
+      gltfLoader.load(
+        "/models/ferrari.glb",
+        (gltf: any) => {
+          const model = gltf.scene
+          loadedRoot = model
+
+          model.traverse((obj: any) => {
+            if (!obj.isMesh) return
+            const n = (obj.name || "").toLowerCase()
+            const matName = (obj.material?.name || "").toLowerCase()
+
+            if (n === "body" || matName === "body_color") {
+              obj.material = bodyPaintMat
+            } else if (n === "glass" || matName === "glass_gray") {
+              obj.material = tintedGlassMat
+            } else if (
+              n.startsWith("rim_") ||
+              n === "trim" ||
+              matName === "metal_gray"
+            ) {
+              obj.material = darkRimMat
+            } else if (n === "brake" || n === "brakes") {
+              obj.material = caliperMat
+            } else if (n === "leds" || n === "lights" || matName === "projector_glass") {
+              obj.material = headlightLedMat
+            } else if (n === "lights_red" || matName === "taillight_glass") {
+              obj.material = taillightLedMat
+            } else if (obj.material) {
+              obj.material.envMapIntensity = 1.2
+            }
+          })
+
+          // Ground car strictly onto floor y = 0 & center horizontally
+          const box = new THREE.Box3().setFromObject(model)
+          const center = box.getCenter(new THREE.Vector3())
+          model.position.x -= center.x
+          model.position.z -= center.z
+          model.position.y -= box.min.y
+
+          ;["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].forEach((wName) => {
+            const wObj = model.getObjectByName(wName)
+            if (wObj) wheels.push(wObj)
+          })
+
+          carRig.add(model)
+          modelReady = true
+          sequenceStartMs = performance.now()
+          if (canvas) canvas.dataset.ferrari = "ready"
+          if (!startedAudioRef.current) {
+            stopAudioRef.current?.()
+            stopAudioRef.current = playCarRevLaunch(2.85)
+          }
+        },
+        undefined,
+        (err: unknown) => {
+          if (canvas) canvas.dataset.ferrari = "error:" + String(err)
+          modelReady = true
+          sequenceStartMs = performance.now()
+        }
+      )
+
+      // Safety cap so slow networks still kick off even if model takes >3.5s
+      const safetyTimer = window.setTimeout(() => {
+        if (!modelReady) {
+          modelReady = true
+          sequenceStartMs = performance.now()
+        }
+      }, 3500)
 
       const syncViewport = () => {
         const w = Math.max(320, window.innerWidth)
         const h = Math.max(420, window.innerHeight)
         renderer.setSize(w, h, false)
         const aspect = w / h
-        camera.fov = aspect < 0.7 ? 46 : aspect < 1 ? 43 : 36
+        camera.fov = aspect < 0.7 ? 42 : aspect < 1.0 ? 39 : 34
         camera.aspect = aspect
         camera.updateProjectionMatrix()
       }
       syncViewport()
       window.addEventListener("resize", syncViewport, { passive: true })
 
+      let disposed = false
       const tick = (now: number) => {
-        const elapsed = now - startMs
-        const u = Math.min(1, elapsed / LOADER_DURATION_MS)
-        // Smooth acceleration curve
+        if (disposed) return
+        const u = sequenceStartMs === null ? 0 : Math.min(1, (now - sequenceStartMs) / LOADER_DURATION_MS)
         const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2
-        const nextPct = Math.min(100, Math.round(eased * 100))
-        setPct(nextPct)
+        setPct(Math.min(100, Math.round(eased * 100)))
 
         const w = window.innerWidth
         const h = Math.max(1, window.innerHeight)
         const aspect = w / h
 
-        // Auto-fit camera distance from viewport aspect ratio so entire car + wing + front splitter fits 100% inside 360px & 1440px screens
+        // Compute distance from viewport aspect so full 4.5m Ferrari + headlights stay unclipped at 360px & 1440px
         const fovRad = (camera.fov * Math.PI) / 180
         const tanHalfH = Math.tan(fovRad / 2) * aspect
-        const fitRadius = 2.45 / Math.max(0.14, tanHalfH * 0.76)
-        const baseRadius = Math.max(5.8, fitRadius)
-        const orbitAngle = 0.68 + eased * 0.56
-        const pushIn = baseRadius - eased * (aspect < 0.7 ? 0.5 : 0.7)
+        const fitDist = 2.2 / Math.max(0.14, tanHalfH * 0.84)
+        const radius = Math.max(aspect < 1 ? 7.6 : 5.75, fitDist)
 
-        // Car engine rev vibration + launch surge in final 14%
-        const revAmp = u < 0.86 ? 0.005 + eased * 0.008 : 0.003
-        car.position.y = Math.sin(now * 0.048) * revAmp
-        if (u > 0.86) {
-          const launchT = (u - 0.86) / 0.14
-          car.position.x = -Math.pow(launchT, 2.2) * 14
-          car.rotation.z = -launchT * 0.035
-          headBeam.material.opacity = 1 - launchT
-          tailGlowPlane.material.opacity = 1 - launchT
+        // Smooth front-3/4 camera push & orbit showing hood, headlights, and gunmetal rims
+        const orbitAngle = 0.52 + eased * 0.44
+        const pushIn = radius - eased * (aspect < 0.7 ? 0.65 : 0.75)
+
+        // Subtle engine rev micro-vibration + forward -Z launch acceleration in final 7% (~210ms)
+        if (u > 0.93) {
+          const launchT = (u - 0.93) / 0.07
+          carRig.position.z = -Math.pow(launchT, 2.2) * 14
+          carRig.rotation.x = launchT * 0.025 // rear weight transfer squat
+          headPoolPlane.material.opacity = 1 - launchT
+          tailPoolPlane.material.opacity = 1 - launchT
+          flareMat.opacity = 1 - launchT
         } else {
-          car.position.x = 0
-          car.rotation.z = -Math.sin(u * Math.PI * 2) * 0.008
+          carRig.position.z = 0
+          carRig.position.y = Math.sin(now * 0.048) * 0.0025
+          carRig.rotation.x = 0
         }
 
-        // Spin all 4 wheels forward
-        const wheelSpeed = 0.09 + eased * 0.58
+        // Spin all 4 real Ferrari wheels smoothly along X axis (rolling toward -Z front)
+        const wheelSpin = 0.08 + eased * 0.55
         for (let i = 0; i < wheels.length; i++) {
-          wheels[i].rotation.z += wheelSpeed
+          wheels[i].rotation.x -= wheelSpin
         }
 
-        // Speed streaks rush backward
+        // Speed streaks rush backward (+Z)
         const streakVel = 0.12 + eased * 0.82
         for (let i = 0; i < streaks.length; i++) {
           const st = streaks[i]
-          st.mesh.position.x += st.speed * streakVel * 2.4
-          if (st.mesh.position.x > st.span) st.mesh.position.x = -st.span
+          st.mesh.position.z += st.speed * streakVel * 2.4
+          if (st.mesh.position.z > st.span) st.mesh.position.z = -st.span
         }
 
         camera.position.set(
-          -Math.cos(orbitAngle) * pushIn,
-          (aspect < 0.7 ? 2.15 : 1.55) - eased * 0.12,
-          Math.sin(orbitAngle) * pushIn
+          Math.sin(orbitAngle) * pushIn,
+          (aspect < 0.7 ? 1.75 : 1.38) - eased * 0.1,
+          -Math.cos(orbitAngle) * pushIn
         )
-        camera.lookAt(car.position.x * 0.35, aspect < 0.7 ? 0.45 : 0.52, 0)
+        camera.lookAt(0, aspect < 0.7 ? 0.52 : 0.62, carRig.position.z * 0.35)
 
         renderer.render(scene, camera)
 
@@ -431,17 +404,48 @@ export function Loader({ onDone }: { onDone: () => void }) {
       rafId = requestAnimationFrame(tick)
 
       return () => {
+        disposed = true
+        window.clearTimeout(safetyTimer)
         cancelAnimationFrame(rafId)
         window.removeEventListener("resize", syncViewport)
         window.removeEventListener("pointerdown", onUnlockTap)
         stopAudioRef.current?.()
-        crimsonTex.dispose()
-        headTex.dispose()
+        if (loadedRoot) {
+          loadedRoot.traverse((obj: any) => {
+            obj.geometry?.dispose?.()
+            if (Array.isArray(obj.material)) {
+              obj.material.forEach((m: any) => m.dispose?.())
+            } else {
+              obj.material?.dispose?.()
+            }
+          })
+        }
+        floorGeo.dispose()
+        floorMat.dispose()
+        showroomPoolTex.dispose()
+        showroomPool.geometry.dispose()
+        showroomPool.material.dispose()
+        streakGeo.dispose()
+        streakMatAmber.dispose()
+        streakMatCrimson.dispose()
+        bodyPaintMat.dispose()
+        tintedGlassMat.dispose()
+        darkRimMat.dispose()
+        caliperMat.dispose()
+        headlightLedMat.dispose()
+        taillightLedMat.dispose()
+        shadowTex.dispose()
+        headPoolTex.dispose()
+        tailPoolTex.dispose()
+        flareTex.dispose()
+        flareMat.dispose()
+        envTex.dispose()
+        pmrem.dispose()
+        dracoLoader.dispose()
         renderer.dispose()
       }
     }
 
-    // Fallback 3-second percentage timer if WebGL context is unavailable
     const fallbackIv = window.setInterval(() => {
       const elapsed = performance.now() - startMs
       const u = Math.min(1, elapsed / LOADER_DURATION_MS)
@@ -468,7 +472,7 @@ export function Loader({ onDone }: { onDone: () => void }) {
           exit={{ y: "-100%" }}
           transition={{ duration: 0.52, ease: [0.76, 0, 0.24, 1] }}
           onPointerDown={ensureCarAudio}
-          className="fixed inset-0 z-[10060] overflow-hidden bg-[#09090C] text-[#F8F7F4] select-none"
+          className="fixed inset-0 z-[10060] overflow-hidden bg-[#060609] text-[#F8F7F4] select-none"
         >
           <canvas
             ref={canvasRef}
@@ -476,7 +480,6 @@ export function Loader({ onDone }: { onDone: () => void }) {
             className="absolute inset-0 w-full h-full block"
           />
 
-          {/* Top Bar */}
           <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 md:px-14 pt-6 sm:pt-9">
             <div className="space-y-1">
               <div className="font-[Inter] font-semibold tracking-[0.2em] text-xs uppercase flex items-center gap-2">
@@ -501,7 +504,6 @@ export function Loader({ onDone }: { onDone: () => void }) {
             </button>
           </div>
 
-          {/* Bottom Percentage Counter + Ignition Telemetry */}
           <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-10 flex items-end justify-between px-5 sm:px-10 md:px-14 pb-6 sm:pb-10">
             <div className="space-y-2 max-w-[220px] sm:max-w-xs">
               <div className="font-[JetBrains_Mono] text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#F59E0B]">
@@ -516,7 +518,7 @@ export function Loader({ onDone }: { onDone: () => void }) {
                   className="h-full rounded-full transition-[width] duration-75"
                   style={{
                     width: `${pct}%`,
-                    background: "linear-gradient(90deg, #9B0A16 0%, #C8102E 55%, #F59E0B 100%)",
+                    background: "linear-gradient(90deg, #9E0B16 0%, #C8102E 55%, #F59E0B 100%)",
                   }}
                 />
               </div>

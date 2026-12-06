@@ -511,75 +511,87 @@ export function playZeroGravity(activating: boolean): void {
 }
 
 /**
- * Synthesized 3-second sports car ignition, rev blip, turbo spool & launch sweep.
+ * Synthesized 6-second sports car ignition, idle rumble, mid-rev, launch control build & full-throttle sweep.
  * Pure Web Audio API (zero external .mp3/.wav downloads, instant 0ms start).
  */
-export function playCarRevLaunch(durationSec = 2.85): () => void {
+export function playCarRevLaunch(durationSec = 5.85): () => void {
   if (!soundEnabled) return () => {}
   const r = ready()
   if (!r) return () => {}
   const { ctx, out } = r
   const t = ctx.currentTime
-  const dur = Math.max(1.2, durationSec)
+  const dur = Math.max(2.0, durationSec)
 
   const engineGain = ctx.createGain()
   engineGain.gain.setValueAtTime(0.001, t)
-  engineGain.gain.linearRampToValueAtTime(0.24, t + 0.16)
-  engineGain.gain.setValueAtTime(0.22, t + dur * 0.52)
-  engineGain.gain.linearRampToValueAtTime(0.32, t + dur * 0.85)
+  // Stage 1 (0-2s): Ignition bark settling into deep muscular idle
+  engineGain.gain.linearRampToValueAtTime(0.28, t + 0.14)
+  engineGain.gain.linearRampToValueAtTime(0.21, t + 0.65)
+  engineGain.gain.setValueAtTime(0.21, t + dur * 0.34)
+  // Stage 2 (2-4.8s): Rising mid-rev & launch control build
+  engineGain.gain.linearRampToValueAtTime(0.28, t + dur * 0.72)
+  // Stage 3 (4.8-6s): Full-throttle launch surge & clean release
+  engineGain.gain.linearRampToValueAtTime(0.36, t + dur * 0.88)
   engineGain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
 
   const engineFilter = ctx.createBiquadFilter()
   engineFilter.type = "lowpass"
-  engineFilter.Q.setValueAtTime(3.0, t)
-  engineFilter.frequency.setValueAtTime(220, t)
-  engineFilter.frequency.exponentialRampToValueAtTime(640, t + 0.45)
-  engineFilter.frequency.exponentialRampToValueAtTime(360, t + 0.95)
-  engineFilter.frequency.exponentialRampToValueAtTime(1750, t + dur * 0.88)
+  engineFilter.Q.setValueAtTime(3.2, t)
+  engineFilter.frequency.setValueAtTime(240, t)
+  engineFilter.frequency.exponentialRampToValueAtTime(740, t + 0.28) // ignition bark
+  engineFilter.frequency.exponentialRampToValueAtTime(290, t + 0.78) // idle settle
+  engineFilter.frequency.exponentialRampToValueAtTime(420, t + dur * 0.34)
+  engineFilter.frequency.exponentialRampToValueAtTime(1180, t + dur * 0.74) // mid-rev
+  engineFilter.frequency.exponentialRampToValueAtTime(2150, t + dur * 0.9) // full throttle launch
   engineFilter.frequency.exponentialRampToValueAtTime(520, t + dur)
 
   engineFilter.connect(engineGain)
   engineGain.connect(out)
 
-  // Deep dual-cylinder sawtooth + sub triangle V8/V10 growl
+  // Deep dual-cylinder sawtooth + sub-harmonic V8/V10 growl
   const oscMain = ctx.createOscillator()
   oscMain.type = "sawtooth"
-  oscMain.frequency.setValueAtTime(56, t)
-  oscMain.frequency.exponentialRampToValueAtTime(118, t + 0.42)
-  oscMain.frequency.exponentialRampToValueAtTime(76, t + 0.92)
-  oscMain.frequency.exponentialRampToValueAtTime(165, t + dur * 0.72)
-  oscMain.frequency.exponentialRampToValueAtTime(248, t + dur * 0.92)
+  oscMain.frequency.setValueAtTime(48, t)
+  oscMain.frequency.exponentialRampToValueAtTime(116, t + 0.26)
+  oscMain.frequency.exponentialRampToValueAtTime(64, t + 0.75)
+  oscMain.frequency.setValueAtTime(68, t + dur * 0.34)
+  oscMain.frequency.exponentialRampToValueAtTime(142, t + dur * 0.62)
+  oscMain.frequency.exponentialRampToValueAtTime(175, t + dur * 0.78)
+  oscMain.frequency.exponentialRampToValueAtTime(295, t + dur * 0.93)
   oscMain.connect(engineFilter)
 
   const oscHarmonic = ctx.createOscillator()
   oscHarmonic.type = "triangle"
-  oscHarmonic.frequency.setValueAtTime(112, t)
-  oscHarmonic.frequency.exponentialRampToValueAtTime(236, t + 0.42)
-  oscHarmonic.frequency.exponentialRampToValueAtTime(152, t + 0.92)
-  oscHarmonic.frequency.exponentialRampToValueAtTime(330, t + dur * 0.72)
-  oscHarmonic.frequency.exponentialRampToValueAtTime(496, t + dur * 0.92)
+  oscHarmonic.frequency.setValueAtTime(96, t)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(232, t + 0.26)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(128, t + 0.75)
+  oscHarmonic.frequency.setValueAtTime(136, t + dur * 0.34)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(284, t + dur * 0.62)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(350, t + dur * 0.78)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(590, t + dur * 0.93)
   oscHarmonic.connect(engineFilter)
 
-  // Turbocharger high spooling whistle near launch
+  // Turbocharger spool & intake whistle through Stages 2 -> 3
   const turboOsc = ctx.createOscillator()
   const turboGain = ctx.createGain()
   turboOsc.type = "sine"
-  turboOsc.frequency.setValueAtTime(1600, t + dur * 0.45)
-  turboOsc.frequency.exponentialRampToValueAtTime(4200, t + dur * 0.92)
+  turboOsc.frequency.setValueAtTime(1400, t + dur * 0.42)
+  turboOsc.frequency.exponentialRampToValueAtTime(3100, t + dur * 0.78)
+  turboOsc.frequency.exponentialRampToValueAtTime(4600, t + dur * 0.94)
   turboGain.gain.setValueAtTime(0.0001, t)
-  turboGain.gain.setValueAtTime(0.0001, t + dur * 0.45)
-  turboGain.gain.linearRampToValueAtTime(0.065, t + dur * 0.85)
+  turboGain.gain.setValueAtTime(0.0001, t + dur * 0.42)
+  turboGain.gain.linearRampToValueAtTime(0.055, t + dur * 0.85)
   turboGain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   turboOsc.connect(turboGain)
   turboGain.connect(out)
 
   oscMain.start(t)
   oscHarmonic.start(t)
-  turboOsc.start(t + dur * 0.45)
+  turboOsc.start(t + dur * 0.42)
 
-  oscMain.stop(t + dur + 0.02)
-  oscHarmonic.stop(t + dur + 0.02)
-  turboOsc.stop(t + dur + 0.02)
+  oscMain.stop(t + dur + 0.03)
+  oscHarmonic.stop(t + dur + 0.03)
+  turboOsc.stop(t + dur + 0.03)
 
   return () => {
     try {

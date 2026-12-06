@@ -1,28 +1,36 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import Lenis from "lenis"
-import gsap from "gsap"
-import { ScrollTrigger } from "gsap/ScrollTrigger"
 
-gsap.registerPlugin(ScrollTrigger)
+let lenisInstance: Lenis | null = null
 
 export function useLenis() {
-  const [scrollY, setScrollY] = useState(0)
-  const [velocity, setVelocity] = useState(0)
   useEffect(() => {
-    const lenis = new Lenis({ duration: 1.4, smoothWheel: true, lerp: 0.08 })
-    lenis.on("scroll", ({ scroll, velocity }: any) => {
-      setScrollY(scroll)
-      setVelocity(velocity)
-      ScrollTrigger.update()
-    })
+    const isTouch = window.matchMedia("(pointer: coarse)").matches
+    if (isTouch) return
+
+    const lenis = new Lenis({ duration: 1.15, smoothWheel: true, lerp: 0.09 })
+    lenisInstance = lenis
+    let rafId = 0
     const raf = (t: number) => {
       lenis.raf(t)
-      requestAnimationFrame(raf)
+      rafId = requestAnimationFrame(raf)
     }
-    requestAnimationFrame(raf)
+    rafId = requestAnimationFrame(raf)
+
     return () => {
+      cancelAnimationFrame(rafId)
       lenis.destroy()
+      lenisInstance = null
     }
   }, [])
-  return { scrollY, velocity }
+}
+
+export function scrollToSection(id: string) {
+  const target = document.getElementById(id)
+  if (!target) return
+  if (lenisInstance) {
+    lenisInstance.scrollTo(target, { offset: -64, duration: 1.0 })
+  } else {
+    target.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 }

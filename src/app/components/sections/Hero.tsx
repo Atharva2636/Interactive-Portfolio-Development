@@ -1,68 +1,205 @@
-import { useRef } from "react"
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react"
+import { useEffect, useRef, useState } from "react"
+import {
+  motion,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react"
+import { ArrowDown, Copy, Search } from "lucide-react"
 import profile from "../../../imports/nobg.png"
 import { ImageWithFallback } from "../figma/ImageWithFallback"
+import { HeroAtmosphere } from "../HeroAtmosphere"
 import { Magnetic } from "../MagneticButton"
+import { SplitFlapText } from "../SplitFlapText"
+import { StudioSpotlight } from "../StudioSpotlight"
+import { IDENTITY } from "../../data/portfolio"
+import { useToast } from "../ToastProvider"
+import { scrollToSection } from "../../lib/useLenis"
 
-export function Hero() {
+export function Hero({ onOpenCommand }: { onOpenCommand: () => void }) {
   const root = useRef<HTMLElement>(null!)
+  const { copyText } = useToast()
+  const [finePointer, setFinePointer] = useState(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px) and (pointer: fine) and (hover: hover)")
+    const sync = () => setFinePointer(window.innerWidth >= 1024 && mq.matches)
+    sync()
+    mq.addEventListener("change", sync)
+    window.addEventListener("resize", sync, { passive: true })
+    return () => {
+      mq.removeEventListener("change", sync)
+      window.removeEventListener("resize", sync)
+    }
+  }, [])
+
+  const { scrollYProgress } = useScroll({
+    target: root,
+    offset: ["start start", "end start"],
+  })
+  const smoothScroll = useSpring(scrollYProgress, { stiffness: 150, damping: 24 })
+  const titleScrollY = useTransform(smoothScroll, [0, 1], [0, 64])
+  const titleScrollX = useTransform(smoothScroll, [0, 1], [0, -22])
+  const portraitScrollY = useTransform(smoothScroll, [0, 1], [0, 86])
+
   const mx = useMotionValue(0)
   const my = useMotionValue(0)
-  const sx = useSpring(mx, { stiffness: 120, damping: 18, mass: 1 })
-  const sy = useSpring(my, { stiffness: 120, damping: 18, mass: 1 })
-  const rotY = useTransform(sx, [-0.5, 0.5], [-22, 22])
-  const rotX = useTransform(sy, [-0.5, 0.5], [16, -16])
-  const tx = useTransform(sx, [-0.5, 0.5], [-30, 30])
-  const ty = useTransform(sy, [-0.5, 0.5], [-20, 20])
-  const headX = useTransform(sx, [-0.5, 0.5], [22, -22])
+  const sx = useSpring(mx, { stiffness: 120, damping: 20, mass: 1 })
+  const sy = useSpring(my, { stiffness: 120, damping: 20, mass: 1 })
+  const tx = useTransform(sx, [-0.5, 0.5], [-14, 14])
+  const ty = useTransform(sy, [-0.5, 0.5], [-8, 8])
+  const headX = useTransform(sx, [-0.5, 0.5], [8, -8])
 
   const onMove = (e: React.PointerEvent) => {
+    if (!finePointer || e.pointerType === "touch") return
     const r = root.current.getBoundingClientRect()
     mx.set((e.clientX - r.left) / r.width - 0.5)
     my.set((e.clientY - r.top) / r.height - 0.5)
   }
 
+  const onLeave = () => {
+    mx.set(0)
+    my.set(0)
+  }
+
   return (
-    <section ref={root} onPointerMove={onMove} className="relative min-h-[100svh] overflow-hidden text-white" style={{ background: "#0a0a0d" }}>
-      <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 25% 30%, #ff5b3a 0%, transparent 40%), radial-gradient(circle at 75% 70%, #3a5bff 0%, transparent 45%)" }} />
-      <div className="absolute inset-0 opacity-[0.04] mix-blend-overlay" style={{ backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")" }} />
+    <section
+      id="hero"
+      ref={root}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-18 sm:pt-24 md:pt-26 pb-7 md:pb-12 md:min-h-[92svh] flex flex-col justify-between"
+    >
+      <HeroAtmosphere />
+      <StudioSpotlight tint="rgba(245, 158, 11, 0.12)" />
 
-      <nav className="relative z-30 flex justify-between items-center px-6 md:px-12 lg:px-16 py-5 text-[11px] tracking-[0.3em] uppercase">
-        <Magnetic strength={0.5}><div className="font-[Unbounded] flex items-center gap-2" data-cursor="link"><span className="inline-block w-2 h-2 rounded-full bg-[#ff5b3a]" />AS<span className="opacity-50">/26</span></div></Magnetic>
-        <div className="hidden md:flex gap-7 opacity-80">
-          {["Work", "About", "Experience", "Contact"].map((t) => (
-            <Magnetic key={t}><span data-cursor="link">{t}</span></Magnetic>
-          ))}
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
+        <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.06em] uppercase font-[JetBrains_Mono] text-[#A19E95] mb-2.5 sm:mb-5">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#F59E0B]" />
+          <SplitFlapText text={IDENTITY.title.toUpperCase()} className="text-[#F8F7F4]" />
+          <span className="text-white/25">·</span>
+          <span>{IDENTITY.location}</span>
         </div>
-      </nav>
 
-      <div className="relative z-10 px-6 md:px-12 lg:px-16 pt-8 md:pt-14">
-        <motion.h1 style={{ x: headX }} className="font-[Unbounded] leading-[0.82] tracking-[-0.05em] whitespace-nowrap" data-cursor="text">
-          <span className="block" style={{ fontSize: "clamp(44px, 12.4vw, 220px)", fontWeight: 800 }}>ATHARVA</span>
-          <span className="block italic -mt-1 md:-mt-2" style={{ fontSize: "clamp(36px, 10.4vw, 188px)", fontWeight: 700, color: "#ff5b3a" }}>SOMWANSHI</span>
+        <motion.h1
+          style={
+            finePointer
+              ? { x: headX, y: titleScrollY }
+              : { y: titleScrollY, x: titleScrollX }
+          }
+          className="font-[Unbounded] leading-[0.88] tracking-[-0.04em] max-w-full"
+          data-cursor="text"
+        >
+          <span className="block overflow-hidden pb-1">
+            <motion.span
+              initial={{ y: "105%" }}
+              animate={{ y: "0%" }}
+              transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.04 }}
+              className="block whitespace-nowrap text-[#F8F7F4]"
+              style={{ fontSize: "clamp(36px, 11vw, 184px)", fontWeight: 800 }}
+            >
+              {IDENTITY.firstName}
+            </motion.span>
+          </span>
+          <span className="block overflow-hidden pb-1 -mt-1 sm:-mt-2">
+            <motion.span
+              initial={{ y: "105%" }}
+              animate={{ y: "0%" }}
+              transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.12 }}
+              className="block italic whitespace-nowrap text-[#F59E0B]"
+              style={{
+                fontSize: "clamp(26px, 9vw, 158px)",
+                fontWeight: 700,
+              }}
+            >
+              {IDENTITY.lastName}
+            </motion.span>
+          </span>
         </motion.h1>
       </div>
 
+      {/* Clean cutout portrait (NO blur box behind it) */}
       <motion.div
-        style={{ rotateX: rotX, rotateY: rotY, x: tx, y: ty, transformPerspective: 1400 }}
-        className="absolute right-[2%] md:right-[4%] top-[20%] md:top-[16%] w-[46vw] md:w-[32vw] max-w-[480px] aspect-[4/5] z-20 pointer-events-none"
+        style={
+          finePointer
+            ? { x: tx, y: portraitScrollY }
+            : { y: portraitScrollY }
+        }
+        className="relative mx-auto mt-1 mb-1 w-[78vw] max-w-[300px] sm:w-[54vw] sm:max-w-[330px] md:my-0 md:mx-0 md:absolute md:right-[4%] lg:right-[6%] md:top-[16%] md:w-[30vw] md:max-w-[430px] md:aspect-[4/5] z-20 pointer-events-none"
       >
-        <ImageWithFallback src={profile} alt="Atharva" className="w-full h-full object-contain drop-shadow-[0_30px_60px_rgba(255,91,58,0.35)]" />
+        <motion.div style={finePointer ? { y: ty } : undefined} className="w-full h-full">
+          <ImageWithFallback
+            src={profile}
+            alt="Atharva Somwanshi portrait"
+            className="w-full h-full object-contain object-bottom drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"
+            style={{
+              maskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
+            }}
+          />
+        </motion.div>
       </motion.div>
 
-      <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 lg:px-16 pb-6 z-20">
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 mt-1 md:mt-14">
         <div className="grid md:grid-cols-12 gap-4 items-end">
-          <p className="md:col-span-5 leading-relaxed opacity-80 max-w-md text-sm" data-cursor="text">
-            Computer Engineering @ SFIT × BS Data Science @ IIT Madras. I architect living interfaces at the seam of code, data, and motion.
-          </p>
-          <div className="md:col-span-4 md:col-start-9 flex flex-wrap gap-2 justify-start md:justify-end text-[10px] tracking-[0.3em] uppercase">
-            <Magnetic><span data-cursor="link" className="px-4 py-2 rounded-full border border-white/25 backdrop-blur-md bg-white/5">9.41 · SFIT</span></Magnetic>
-            <Magnetic><span data-cursor="link" className="px-4 py-2 rounded-full border border-white/25 backdrop-blur-md bg-white/5">7.00 · IIT-M</span></Magnetic>
+          <div className="md:col-span-6 space-y-3.5">
+            <p
+              className="leading-relaxed text-[#E7E5E0] max-w-xl text-[14.5px] sm:text-base"
+              data-cursor="text"
+            >
+              {IDENTITY.summary}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Magnetic strength={0.25}>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("work")}
+                  data-cursor="link"
+                  className="group relative overflow-hidden min-h-[44px] px-5 py-2.5 rounded-full bg-[#D97706] text-[#0D0D10] hover:bg-[#F59E0B] text-xs font-bold tracking-[0.06em] uppercase inline-flex items-center gap-2 transition-colors"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+                  />
+                  <span className="relative">Explore Work</span>
+                  <ArrowDown className="relative w-3.5 h-3.5" />
+                </button>
+              </Magnetic>
+
+              <button
+                type="button"
+                onClick={() => copyText(IDENTITY.email, "Email")}
+                data-cursor="link"
+                className="min-h-[44px] px-4 py-2.5 rounded-full border border-white/15 bg-white/[0.05] hover:border-[#F59E0B]/70 text-xs font-[JetBrains_Mono] text-[#F8F7F4] inline-flex items-center gap-2 transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span className="truncate max-w-[200px] sm:max-w-none">{IDENTITY.email}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenCommand}
+                data-cursor="link"
+                className="min-h-[44px] px-4 py-2.5 rounded-full border border-white/15 bg-white/[0.04] hover:border-[#4F46E5] text-xs font-[JetBrains_Mono] text-[#A19E95] hover:text-[#F8F7F4] hidden sm:inline-flex items-center gap-2 transition-colors"
+              >
+                <Search className="w-3.5 h-3.5 text-[#818CF8]" />
+                <span>Cmd+K</span>
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="mt-4 flex items-center justify-between text-[10px] tracking-[0.3em] uppercase opacity-60">
-          <span>Scroll · drag · explore</span>
-          <motion.span animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 1.8 }}>↓</motion.span>
+
+          <div className="md:col-span-6 flex flex-wrap gap-2 justify-start md:justify-end text-[11px] tracking-[0.06em] uppercase font-[JetBrains_Mono]">
+            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.05] text-[#F8F7F4]">
+              9.24 · SFIT B.Tech
+            </span>
+            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-[#F59E0B]/35 bg-[#D97706]/15 text-[#FCD34D] font-medium">
+              7.00 · IIT-M BS
+            </span>
+            <span className="min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border border-[#059669]/40 bg-[#059669]/15 text-[#6EE7B7] font-medium">
+              {IDENTITY.availability}
+            </span>
+          </div>
         </div>
       </div>
     </section>

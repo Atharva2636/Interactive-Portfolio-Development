@@ -4,33 +4,44 @@ import { motion, AnimatePresence } from "motion/react"
 export function Loader({ onDone }: { onDone: () => void }) {
   const [pct, setPct] = useState(0)
   const [open, setOpen] = useState(true)
+
   useEffect(() => {
     let p = 0
-    const id = setInterval(() => {
-      p += Math.random() * 16 + 5
+    const id = window.setInterval(() => {
+      p += Math.random() * 28 + 20
       if (p >= 100) {
         p = 100
-        clearInterval(id)
-        setTimeout(() => {
+        window.clearInterval(id)
+        window.setTimeout(() => {
           setOpen(false)
-          setTimeout(onDone, 700)
-        }, 250)
+          window.setTimeout(onDone, 480)
+        }, 80)
       }
       setPct(Math.floor(p))
-    }, 60)
-    return () => clearInterval(id)
+    }, 36)
+    return () => window.clearInterval(id)
   }, [onDone])
+
   return (
     <AnimatePresence>
       {open && (
         <motion.div
           initial={{ y: 0 }}
           exit={{ y: "-100%" }}
-          transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}
-          className="fixed inset-0 z-[10000] flex items-end justify-between p-8 md:p-14 bg-black text-white"
+          transition={{ duration: 0.55, ease: [0.76, 0, 0.24, 1] }}
+          className="fixed inset-0 z-[10060] flex items-end justify-between p-6 sm:p-10 md:p-14 bg-[#0D0D10] text-[#F8F7F4]"
         >
-          <div className="font-[Unbounded] tracking-[0.3em] text-xs">ATHARVA · 26</div>
-          <div className="font-[JetBrains_Mono] tabular-nums leading-none" style={{ fontSize: "clamp(72px, 16vw, 240px)" }}>
+          <div className="space-y-1">
+            <div className="font-[Inter] font-semibold tracking-[0.2em] text-xs uppercase flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-[#F59E0B]" />
+              <span>ATHARVA · 26</span>
+            </div>
+            <div className="font-[JetBrains_Mono] text-[11px] text-[#A19E95]">Mumbai · IN</div>
+          </div>
+          <div
+            className="font-[JetBrains_Mono] tabular-nums leading-none text-[#F8F7F4]"
+            style={{ fontSize: "clamp(52px, 14vw, 180px)" }}
+          >
             {String(pct).padStart(3, "0")}
           </div>
         </motion.div>

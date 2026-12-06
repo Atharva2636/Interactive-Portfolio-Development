@@ -1,12 +1,27 @@
 import { useEffect } from "react"
 import Lenis from "lenis"
+import { playScrollTick } from "../utils/sound"
 
 let lenisInstance: Lenis | null = null
 
 export function useLenis() {
   useEffect(() => {
+    let lastScrollY = window.scrollY
+    const onNativeScroll = () => {
+      const y = window.scrollY
+      if (Math.abs(y - lastScrollY) >= 22) {
+        lastScrollY = y
+        playScrollTick()
+      }
+    }
+    window.addEventListener("scroll", onNativeScroll, { passive: true })
+
     const isTouch = window.matchMedia("(pointer: coarse)").matches
-    if (isTouch) return
+    if (isTouch) {
+      return () => {
+        window.removeEventListener("scroll", onNativeScroll)
+      }
+    }
 
     const lenis = new Lenis({ duration: 1.15, smoothWheel: true, lerp: 0.09 })
     lenisInstance = lenis
@@ -18,6 +33,7 @@ export function useLenis() {
     rafId = requestAnimationFrame(raf)
 
     return () => {
+      window.removeEventListener("scroll", onNativeScroll)
       cancelAnimationFrame(rafId)
       lenis.destroy()
       lenisInstance = null

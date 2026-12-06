@@ -35,7 +35,7 @@ export default function App() {
   }
 
   const handleCommandChange = (next: boolean) => {
-    if (next && !commandOpen) playWhoosh()
+    if (next !== commandOpen) playWhoosh()
     setCommandOpen(next)
   }
 
@@ -61,7 +61,10 @@ export default function App() {
 
           <ProjectDrawer
             project={selectedProject}
-            onClose={() => setSelectedProject(null)}
+            onClose={() => {
+              playWhoosh()
+              setSelectedProject(null)
+            }}
           />
 
           <main className="relative">

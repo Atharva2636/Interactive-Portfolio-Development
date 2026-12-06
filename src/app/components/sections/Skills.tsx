@@ -12,6 +12,7 @@ import { Award, RotateCcw, Sparkles } from "lucide-react"
 import { PROJECTS, SKILL_GROUPS } from "../../data/portfolio"
 import { useInViewActive } from "../../lib/useInViewActive"
 import { LeadershipStrips } from "../LeadershipStrips"
+import { playClick, playKeycapBounce, playKeycapThock } from "../../utils/sound"
 import { RotaryCertDial } from "../RotaryCertDial"
 import { ScrollHeaderParallax, ScrollLift, WordReveal } from "../Reveal"
 
@@ -205,17 +206,21 @@ function MechanicalKeycapTray({
 
           if (b.x < pad) {
             b.x = pad
+            if (Math.abs(b.vx) > 2.2) playKeycapBounce()
             b.vx = Math.abs(b.vx) * 0.78
           } else if (b.x + b.w > bw - pad) {
             b.x = Math.max(pad, bw - pad - b.w)
+            if (Math.abs(b.vx) > 2.2) playKeycapBounce()
             b.vx = -Math.abs(b.vx) * 0.78
           }
 
           if (b.y < pad) {
             b.y = pad
+            if (Math.abs(b.vy) > 2.2) playKeycapBounce()
             b.vy = Math.abs(b.vy) * 0.72
           } else if (b.y + b.h > bh - pad) {
             b.y = Math.max(pad, bh - pad - b.h)
+            if (Math.abs(b.vy) > 2.4) playKeycapBounce()
             b.vy = -Math.abs(b.vy) * 0.55
             if (Math.abs(b.vy) < 0.25) b.vy = 0
           }
@@ -280,6 +285,7 @@ function MechanicalKeycapTray({
   const onCapDown = (i: number, e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     setPressedIdx(i)
+    playKeycapThock()
     const b = bodiesRef.current[i]
     if (!b) return
     b.dragging = true
@@ -320,8 +326,11 @@ function MechanicalKeycapTray({
     b.dragging = false
     if (!b.moved) {
       // Tactile keycap hop on quick click/tap
+      playKeycapBounce()
       b.vy = -5.2
       b.vx = (i % 2 === 0 ? 1 : -1) * 2.4
+    } else if (Math.hypot(b.vx, b.vy) > 3.5) {
+      playKeycapBounce()
     }
   }
 
@@ -434,7 +443,10 @@ export function Skills() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setMode(tab.id)}
+                    onClick={() => {
+                      playClick()
+                      setMode(tab.id)
+                    }}
                     data-cursor="link"
                     className={`relative min-h-[44px] px-4 py-2 rounded-xl font-[Inter] text-xs font-semibold tracking-[0.04em] uppercase transition-colors ${
                       active ? "text-[#0D0D10]" : "text-[#57534E] hover:text-[#111114]"
@@ -464,7 +476,10 @@ export function Skills() {
                       <button
                         key={g.id}
                         type="button"
-                        onClick={() => setActiveGroupId(g.id)}
+                        onClick={() => {
+                          playClick()
+                          setActiveGroupId(g.id)
+                        }}
                         className={`min-h-[44px] px-4 py-2 rounded-full border font-[Inter] text-xs font-semibold transition-colors ${
                           active
                             ? "bg-[#111114] text-white border-[#111114]"
@@ -479,7 +494,10 @@ export function Skills() {
 
                 <button
                   type="button"
-                  onClick={() => setResetKey((k) => k + 1)}
+                  onClick={() => {
+                    playKeycapBounce()
+                    setResetKey((k) => k + 1)
+                  }}
                   className="min-h-[44px] px-4 py-2 rounded-full border border-[#E4DFD7] bg-white hover:border-[#D97706] hover:text-[#D97706] font-[JetBrains_Mono] text-xs uppercase inline-flex items-center gap-2 text-[#111114] transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />

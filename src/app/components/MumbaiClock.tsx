@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { playClockTick } from "../utils/sound"
 
 function formatMumbaiTime(withSeconds: boolean) {
   return new Intl.DateTimeFormat("en-IN", {
@@ -30,7 +31,11 @@ export function MumbaiClock({
 
   return (
     <div
-      className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.05] text-[11px] font-medium tracking-[0.06em] uppercase text-[#F8F7F4] whitespace-nowrap"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") playClockTick()
+      }}
+      onClick={() => playClockTick()}
+      className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.05] text-[11px] font-medium tracking-[0.06em] uppercase text-[#F8F7F4] whitespace-nowrap cursor-pointer"
       title="Local time in Mumbai, India (IST)"
     >
       <span className="relative flex h-2 w-2 shrink-0">

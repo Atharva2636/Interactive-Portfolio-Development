@@ -2,34 +2,98 @@ import { useEffect, useState } from "react"
 
 type Listener = (enabled: boolean) => void
 
-let soundEnabled = false
+let soundEnabled = true
 let audioCtx: AudioContext | null = null
+let masterGain: GainNode | null = null
+let compressor: DynamicsCompressorNode | null = null
 let noiseBuffer: AudioBuffer | null = null
+let unlockInstalled = false
+
 let lastHoverAt = 0
 let lastTickAt = 0
+let lastScrollTickAt = 0
+let lastBounceAt = 0
+let lastStringAt = 0
+
 const listeners = new Set<Listener>()
 
-function ensureContext(): AudioContext | null {
+function buildChain(ctx: AudioContext) {
+  if (masterGain && compressor) return { master: masterGain }
+
+  const comp = ctx.createDynamicsCompressor()
+  comp.threshold.setValueAtTime(-14, ctx.currentTime)
+  comp.knee.setValueAtTime(12, ctx.currentTime)
+  comp.ratio.setValueAtTime(6, ctx.currentTime)
+  comp.attack.setValueAtTime(0.002, ctx.currentTime)
+  comp.release.setValueAtTime(0.12, ctx.currentTime)
+
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.7, ctx.currentTime)
+
+  gain.connect(comp)
+  comp.connect(ctx.destination)
+
+  compressor = comp
+  masterGain = gain
+  return { master: gain }
+}
+
+function installAutoUnlock() {
+  if (typeof window === "undefined" || unlockInstalled) return
+  unlockInstalled = true
+
+  const unlock = () => {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctx) return
+    if (!audioCtx) {
+      audioCtx = new Ctx()
+    }
+    buildChain(audioCtx)
+    if (audioCtx.state === "suspended") {
+      void audioCtx.resume().catch(() => {})
+    }
+    if (audioCtx.state === "running") {
+      window.removeEventListener("pointerdown", unlock, true)
+      window.removeEventListener("touchstart", unlock, true)
+      window.removeEventListener("keydown", unlock, true)
+    }
+  }
+
+  window.addEventListener("pointerdown", unlock, { capture: true, passive: true })
+  window.addEventListener("touchstart", unlock, { capture: true, passive: true })
+  window.addEventListener("keydown", unlock, { capture: true, passive: true })
+}
+
+installAutoUnlock()
+
+function ready(): { ctx: AudioContext; out: GainNode } | null {
   if (typeof window === "undefined") return null
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  installAutoUnlock()
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctx) return null
   if (!audioCtx) {
     audioCtx = new Ctx()
   }
-  if (audioCtx.state === "suspended") {
+  const { master } = buildChain(audioCtx)
+  if (audioCtx.state !== "running") {
     void audioCtx.resume().catch(() => {})
+    return null
   }
-  return audioCtx
+  return { ctx: audioCtx, out: master }
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
     return noiseBuffer
   }
-  const length = Math.floor(ctx.sampleRate * 0.35)
-  const buf = ctx.createBuffer(1, length, ctx.sampleRate)
+  const len = Math.floor(ctx.sampleRate * 0.4)
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
   const data = buf.getChannelData(0)
-  for (let i = 0; i < length; i++) {
+  for (let i = 0; i < len; i++) {
     data[i] = Math.random() * 2 - 1
   }
   noiseBuffer = buf
@@ -43,7 +107,7 @@ export function isSoundEnabled(): boolean {
 export function setSoundEnabled(next: boolean): void {
   soundEnabled = next
   if (next) {
-    ensureContext()
+    ready()
     playClick(true)
   }
   listeners.forEach((cb) => cb(soundEnabled))
@@ -65,141 +129,379 @@ export function useSoundState() {
   return { enabled, toggle: toggleSound, setEnabled: setSoundEnabled }
 }
 
-/** Soft, debounced high-craft studio hover ping. */
+/** Crisp, punchy mechanical switch click for buttons, links, and nav actions. */
+export function playClick(force = false): void {
+  if (!soundEnabled && !force) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  // Noise transient
+  const src = ctx.createBufferSource()
+  src.buffer = getNoiseBuffer(ctx)
+  const bp = ctx.createBiquadFilter()
+  bp.type = "bandpass"
+  bp.frequency.setValueAtTime(1900, t)
+  bp.Q.setValueAtTime(2.2, t)
+  const nGain = ctx.createGain()
+  nGain.gain.setValueAtTime(0.001, t)
+  nGain.gain.linearRampToValueAtTime(0.32, t + 0.002)
+  nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018)
+  src.connect(bp)
+  bp.connect(nGain)
+  nGain.connect(out)
+  src.start(t)
+  src.stop(t + 0.022)
+
+  // Tactile pitch-drop pop
+  const osc = ctx.createOscillator()
+  const oGain = ctx.createGain()
+  osc.type = "triangle"
+  osc.frequency.setValueAtTime(520, t)
+  osc.frequency.exponentialRampToValueAtTime(135, t + 0.028)
+  oGain.gain.setValueAtTime(0.001, t)
+  oGain.gain.linearRampToValueAtTime(0.28, t + 0.002)
+  oGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032)
+  osc.connect(oGain)
+  oGain.connect(out)
+  osc.start(t)
+  osc.stop(t + 0.036)
+}
+
+/** Subtle high-craft tactile hover tick. */
 export function playHover(): void {
   if (!soundEnabled) return
-  const nowMs = performance.now()
-  if (nowMs - lastHoverAt < 55) return
-  lastHoverAt = nowMs
+  const now = performance.now()
+  if (now - lastHoverAt < 65) return
+  lastHoverAt = now
 
-  const ctx = ensureContext()
-  if (!ctx) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
   const t = ctx.currentTime
 
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.type = "sine"
-  osc.frequency.setValueAtTime(1180, t)
-  osc.frequency.exponentialRampToValueAtTime(860, t + 0.032)
-
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.linearRampToValueAtTime(0.018, t + 0.005)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.035)
-
+  osc.frequency.setValueAtTime(1320, t)
+  osc.frequency.exponentialRampToValueAtTime(940, t + 0.022)
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.11, t + 0.003)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024)
   osc.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(out)
   osc.start(t)
-  osc.stop(t + 0.04)
+  osc.stop(t + 0.028)
 }
 
-/** Tactile mechanical studio micro-click on press/selection. */
-export function playClick(force = false): void {
-  if (!soundEnabled && !force) return
-  const ctx = ensureContext()
-  if (!ctx) return
-  const t = ctx.currentTime
-
-  // Low-mid transient thud
-  const osc = ctx.createOscillator()
-  const gain = ctx.createGain()
-  osc.type = "triangle"
-  osc.frequency.setValueAtTime(340, t)
-  osc.frequency.exponentialRampToValueAtTime(120, t + 0.028)
-
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.linearRampToValueAtTime(0.045, t + 0.003)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032)
-
-  osc.connect(gain)
-  gain.connect(ctx.destination)
-  osc.start(t)
-  osc.stop(t + 0.035)
-}
-
-/** Crisp machined rotary bezel detent tick. */
-export function playTick(): void {
+/** Realistic throttled mechanical scroll-wheel detent tick (~140ms cooldown). */
+export function playScrollTick(): void {
   if (!soundEnabled) return
-  const nowMs = performance.now()
-  if (nowMs - lastTickAt < 35) return
-  lastTickAt = nowMs
+  const now = performance.now()
+  if (now - lastScrollTickAt < 140) return
+  lastScrollTickAt = now
 
-  const ctx = ensureContext()
-  if (!ctx) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
   const t = ctx.currentTime
 
   const src = ctx.createBufferSource()
   src.buffer = getNoiseBuffer(ctx)
+  const bp = ctx.createBiquadFilter()
+  bp.type = "bandpass"
+  bp.frequency.setValueAtTime(1450, t)
+  bp.Q.setValueAtTime(3.2, t)
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.14, t + 0.002)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.015)
 
-  const filter = ctx.createBiquadFilter()
-  filter.type = "bandpass"
-  filter.frequency.setValueAtTime(2100, t)
-  filter.Q.setValueAtTime(4.5, t)
+  src.connect(bp)
+  bp.connect(gain)
+  gain.connect(out)
+  src.start(t)
+  src.stop(t + 0.018)
+}
+
+/** Mechanical PBT keyboard "thock" when pressing or grabbing a skill keycap. */
+export function playKeycapThock(): void {
+  if (!soundEnabled) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const osc = ctx.createOscillator()
+  const oGain = ctx.createGain()
+  osc.type = "sine"
+  osc.frequency.setValueAtTime(220, t)
+  osc.frequency.exponentialRampToValueAtTime(76, t + 0.052)
+  oGain.gain.setValueAtTime(0.001, t)
+  oGain.gain.linearRampToValueAtTime(0.45, t + 0.004)
+  oGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.058)
+  osc.connect(oGain)
+  oGain.connect(out)
+  osc.start(t)
+  osc.stop(t + 0.062)
+
+  const src = ctx.createBufferSource()
+  src.buffer = getNoiseBuffer(ctx)
+  const lp = ctx.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.setValueAtTime(980, t)
+  const nGain = ctx.createGain()
+  nGain.gain.setValueAtTime(0.001, t)
+  nGain.gain.linearRampToValueAtTime(0.28, t + 0.002)
+  nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02)
+  src.connect(lp)
+  lp.connect(nGain)
+  nGain.connect(out)
+  src.start(t)
+  src.stop(t + 0.024)
+}
+
+/** Crisp plastic clack when releasing a keycap or colliding with tray walls. */
+export function playKeycapBounce(): void {
+  if (!soundEnabled) return
+  const now = performance.now()
+  if (now - lastBounceAt < 95) return
+  lastBounceAt = now
+
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const osc = ctx.createOscillator()
+  const oGain = ctx.createGain()
+  osc.type = "triangle"
+  osc.frequency.setValueAtTime(780, t)
+  osc.frequency.exponentialRampToValueAtTime(340, t + 0.02)
+  oGain.gain.setValueAtTime(0.001, t)
+  oGain.gain.linearRampToValueAtTime(0.18, t + 0.002)
+  oGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024)
+  osc.connect(oGain)
+  oGain.connect(out)
+  osc.start(t)
+  osc.stop(t + 0.028)
+}
+
+/** Cord-tension nylon pull swoosh when grabbing the Hanging ID Badge. */
+export function playIdPull(): void {
+  if (!soundEnabled) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const src = ctx.createBufferSource()
+  src.buffer = getNoiseBuffer(ctx)
+  const bp = ctx.createBiquadFilter()
+  bp.type = "bandpass"
+  bp.frequency.setValueAtTime(340, t)
+  bp.frequency.exponentialRampToValueAtTime(960, t + 0.07)
+  bp.Q.setValueAtTime(1.8, t)
 
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.linearRampToValueAtTime(0.05, t + 0.002)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018)
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.24, t + 0.015)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.085)
 
-  src.connect(filter)
-  filter.connect(gain)
-  gain.connect(ctx.destination)
+  src.connect(bp)
+  bp.connect(gain)
+  gain.connect(out)
+  src.start(t)
+  src.stop(t + 0.09)
+}
+
+/** Subtle brushed-metal clasp clink when tapping or flicking the Hanging ID Badge. */
+export function playMetalClink(): void {
+  if (!soundEnabled) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const freqs = [2420, 3680]
+  freqs.forEach((f, i) => {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = "sine"
+    osc.frequency.setValueAtTime(f, t)
+    gain.gain.setValueAtTime(0.001, t)
+    gain.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.1, t + 0.003)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11)
+    osc.connect(gain)
+    gain.connect(out)
+    osc.start(t)
+    osc.stop(t + 0.12)
+  })
+}
+
+/** High-definition machined watch bezel click for Certifications Rotary Dial. */
+export function playDialTick(): void {
+  if (!soundEnabled) return
+  const now = performance.now()
+  if (now - lastTickAt < 35) return
+  lastTickAt = now
+
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const src = ctx.createBufferSource()
+  src.buffer = getNoiseBuffer(ctx)
+  const bp = ctx.createBiquadFilter()
+  bp.type = "bandpass"
+  bp.frequency.setValueAtTime(2900, t)
+  bp.Q.setValueAtTime(4.8, t)
+  const nGain = ctx.createGain()
+  nGain.gain.setValueAtTime(0.001, t)
+  nGain.gain.linearRampToValueAtTime(0.32, t + 0.002)
+  nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018)
+  src.connect(bp)
+  bp.connect(nGain)
+  nGain.connect(out)
   src.start(t)
   src.stop(t + 0.022)
+
+  const osc = ctx.createOscillator()
+  const oGain = ctx.createGain()
+  osc.type = "triangle"
+  osc.frequency.setValueAtTime(760, t)
+  osc.frequency.exponentialRampToValueAtTime(220, t + 0.018)
+  oGain.gain.setValueAtTime(0.001, t)
+  oGain.gain.linearRampToValueAtTime(0.2, t + 0.002)
+  oGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022)
+  osc.connect(oGain)
+  oGain.connect(out)
+  osc.start(t)
+  osc.stop(t + 0.025)
 }
 
-/** Gentle low-pass filtered air whoosh for Project Drawer & Command Palette. */
-export function playWhoosh(): void {
+export const playTick = playDialTick
+
+/** Authentic mechanical escapement tick for the Mumbai IST clock pill. */
+export function playClockTick(): void {
   if (!soundEnabled) return
-  const ctx = ensureContext()
-  if (!ctx) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
   const t = ctx.currentTime
 
-  const src = ctx.createBufferSource()
-  src.buffer = getNoiseBuffer(ctx)
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = "sine"
+  osc.frequency.setValueAtTime(1780, t)
+  osc.frequency.exponentialRampToValueAtTime(840, t + 0.012)
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.14, t + 0.0015)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.016)
+  osc.connect(gain)
+  gain.connect(out)
+  osc.start(t)
+  osc.stop(t + 0.02)
+}
+
+/** Rich damped metallic/acoustic string pluck for PluckableString dividers. */
+export function playStringPluck(intensity = 1): void {
+  if (!soundEnabled) return
+  const now = performance.now()
+  if (now - lastStringAt < 110) return
+  lastStringAt = now
+
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+  const amp = Math.max(0.5, Math.min(1.4, intensity))
 
   const filter = ctx.createBiquadFilter()
   filter.type = "lowpass"
-  filter.frequency.setValueAtTime(220, t)
-  filter.frequency.exponentialRampToValueAtTime(1100, t + 0.09)
-  filter.frequency.exponentialRampToValueAtTime(280, t + 0.22)
-  filter.Q.setValueAtTime(1.4, t)
+  filter.frequency.setValueAtTime(2000, t)
+  filter.frequency.exponentialRampToValueAtTime(340, t + 0.34)
+  filter.Q.setValueAtTime(2.5, t)
 
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.linearRampToValueAtTime(0.048, t + 0.055)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.23)
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.22 * amp, t + 0.008)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36)
 
-  src.connect(filter)
   filter.connect(gain)
-  gain.connect(ctx.destination)
-  src.start(t)
-  src.stop(t + 0.24)
+  gain.connect(out)
+
+  const baseFreq = 196 // warm G3 metallic resonance
+  const osc1 = ctx.createOscillator()
+  osc1.type = "sawtooth"
+  osc1.frequency.setValueAtTime(baseFreq, t)
+  osc1.connect(filter)
+  osc1.start(t)
+  osc1.stop(t + 0.38)
+
+  const osc2 = ctx.createOscillator()
+  osc2.type = "triangle"
+  osc2.frequency.setValueAtTime(baseFreq * 2.01, t)
+  osc2.connect(filter)
+  osc2.start(t)
+  osc2.stop(t + 0.38)
 }
 
-/** Subtle harmonic lift/drop cue when toggling Zero Gravity physics. */
+/** Smooth pneumatic/magnetic air sweep for Project Drawer, Command Palette, & Zero Gravity. */
+export function playWhoosh(): void {
+  if (!soundEnabled) return
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
+  const t = ctx.currentTime
+
+  const src = ctx.createBufferSource()
+  src.buffer = getNoiseBuffer(ctx)
+
+  const lp = ctx.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.setValueAtTime(180, t)
+  lp.frequency.exponentialRampToValueAtTime(1400, t + 0.09)
+  lp.frequency.exponentialRampToValueAtTime(260, t + 0.24)
+  lp.Q.setValueAtTime(1.5, t)
+
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.32, t + 0.055)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
+
+  src.connect(lp)
+  lp.connect(gain)
+  gain.connect(out)
+  src.start(t)
+  src.stop(t + 0.26)
+}
+
 export function playZeroGravity(activating: boolean): void {
   if (!soundEnabled) return
-  const ctx = ensureContext()
-  if (!ctx) return
+  playWhoosh()
+  const r = ready()
+  if (!r) return
+  const { ctx, out } = r
   const t = ctx.currentTime
 
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.type = "sine"
   if (activating) {
-    osc.frequency.setValueAtTime(240, t)
-    osc.frequency.exponentialRampToValueAtTime(520, t + 0.16)
+    osc.frequency.setValueAtTime(220, t)
+    osc.frequency.exponentialRampToValueAtTime(480, t + 0.16)
   } else {
-    osc.frequency.setValueAtTime(480, t)
-    osc.frequency.exponentialRampToValueAtTime(220, t + 0.14)
+    osc.frequency.setValueAtTime(440, t)
+    osc.frequency.exponentialRampToValueAtTime(196, t + 0.15)
   }
-
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.linearRampToValueAtTime(0.036, t + 0.025)
+  gain.gain.setValueAtTime(0.001, t)
+  gain.gain.linearRampToValueAtTime(0.18, t + 0.025)
   gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17)
-
   osc.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(out)
   osc.start(t)
   osc.stop(t + 0.18)
 }

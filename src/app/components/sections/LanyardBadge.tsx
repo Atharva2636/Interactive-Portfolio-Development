@@ -5,6 +5,7 @@ import { IDENTITY } from "../../data/portfolio"
 import { useGyro } from "../../lib/useGyro"
 import { useInViewActive } from "../../lib/useInViewActive"
 import { ScrollHeaderParallax, WordReveal } from "../Reveal"
+import { playClick, playIdPull, playMetalClink } from "../../utils/sound"
 import { SplitFlapText } from "../SplitFlapText"
 import { StudioSpotlight } from "../StudioSpotlight"
 
@@ -311,6 +312,7 @@ export function LanyardBadge() {
 
   const onCardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     requestOnGesture()
+    playIdPull()
     const stageRect = stageRef.current.getBoundingClientRect()
     e.currentTarget.setPointerCapture(e.pointerId)
     const x = e.clientX - stageRect.left
@@ -359,9 +361,12 @@ export function LanyardBadge() {
     setDragging(false)
 
     if (wasTap) {
+      playMetalClink()
       const cardRect = e.currentTarget.getBoundingClientRect()
       const hitLeft = e.clientX < cardRect.left + cardRect.width / 2
       flickBadge(hitLeft ? 1 : -1)
+    } else if (Math.hypot(drag.vx, drag.vy) > 6) {
+      playIdPull()
     }
   }
 
@@ -399,6 +404,7 @@ export function LanyardBadge() {
                 type="button"
                 onClick={() => {
                   requestOnGesture()
+                  playMetalClink()
                   flickBadge(Math.random() > 0.5 ? 1 : -1)
                 }}
                 data-cursor="link"
@@ -414,6 +420,7 @@ export function LanyardBadge() {
               <button
                 type="button"
                 onClick={() => {
+                  playClick()
                   initRope(simRef.current.w, simRef.current.h)
                   flickBadge(0.6)
                 }}

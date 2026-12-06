@@ -172,7 +172,7 @@ function FloatingHeroChips({ zeroGravity }: { zeroGravity: boolean }) {
   return (
     <div
       ref={bayRef}
-      className="md:col-span-6 flex flex-wrap gap-2 justify-start md:justify-end text-[11px] tracking-[0.06em] uppercase font-[JetBrains_Mono]"
+      className="md:col-span-6 lg:pr-52 flex flex-wrap gap-2 justify-start md:justify-end text-[11px] tracking-[0.06em] uppercase font-[JetBrains_Mono]"
     >
       {HERO_CHIPS.map((chip, idx) => (
         <span
@@ -185,7 +185,7 @@ function FloatingHeroChips({ zeroGravity }: { zeroGravity: boolean }) {
           onPointerUp={(e) => onChipUp(idx, e)}
           onPointerCancel={(e) => onChipUp(idx, e)}
           data-cursor={zeroGravity ? "drag" : undefined}
-          style={{ touchAction: zeroGravity ? "none" : "auto" }}
+          style={{ touchAction: zeroGravity ? "none" : "pan-y" }}
           className={`min-h-[40px] px-3.5 py-2 inline-flex items-center rounded-full border select-none ${chip.cls} ${
             zeroGravity ? "cursor-grab active:cursor-grabbing shadow-lg" : ""
           }`}
@@ -220,14 +220,15 @@ export function Hero({
     <section
       id="hero"
       ref={root}
-      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-18 sm:pt-22 md:pt-24 pb-8 md:pb-12 flex flex-col justify-between gap-4 sm:gap-5"
+      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-16 sm:pt-19 md:pt-20 pb-6 md:pb-8 flex flex-col justify-between gap-1 sm:gap-2"
+      style={{ touchAction: zeroGravity ? "auto" : "pan-y" }}
     >
       <HeroAtmosphere />
       <StudioSpotlight tint="rgba(245, 158, 11, 0.12)" />
 
       {/* Top Editorial Eyebrow + Headline */}
       <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
-        <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.06em] uppercase font-[JetBrains_Mono] text-[#A19E95] mb-2 sm:mb-3">
+        <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.06em] uppercase font-[JetBrains_Mono] text-[#A19E95] mb-1.5 sm:mb-2">
           <span className="inline-block w-2 h-2 rounded-full bg-[#F59E0B]" />
           <SplitFlapText text={IDENTITY.title.toUpperCase()} className="text-[#F8F7F4]" />
           <span className="text-white/25">·</span>
@@ -268,7 +269,7 @@ export function Hero({
       </div>
 
       {/* 6G Studio-Inspired Centered Spatial Stage + 3D Orbiting Projects + Right Category Index */}
-      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 -mt-1 sm:-mt-3">
         <OrbitShowcase zeroGravity={zeroGravity} onSelectProject={onSelectProject} />
       </div>
 

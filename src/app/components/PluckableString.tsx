@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useInViewActive } from "../lib/useInViewActive"
+import { playStringPluck } from "../utils/sound"
 
 export function PluckableString({
   bg = "#0D0D10",
@@ -147,6 +148,7 @@ export function PluckableString({
     simRef.current.hoverX = clientX - rect.left
     simRef.current.vel += impulse
     simRef.current.amp = Math.max(-16, Math.min(16, simRef.current.amp + impulse * 0.6))
+    playStringPluck(Math.min(1.3, Math.abs(impulse) / 8))
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {

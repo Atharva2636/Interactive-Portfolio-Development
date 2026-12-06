@@ -44,6 +44,7 @@ interface CardBody {
   pointerId: number
   startClientX: number
   startClientY: number
+  startScrollY: number
   lastClientX: number
   lastClientY: number
   moved: boolean
@@ -96,6 +97,7 @@ export function OrbitShowcase({
       pointerId: -1,
       startClientX: 0,
       startClientY: 0,
+      startScrollY: 0,
       lastClientX: 0,
       lastClientY: 0,
       moved: false,
@@ -159,13 +161,13 @@ export function OrbitShowcase({
 
       const isMobile = sw < 768
       const cardW = isMobile ? 118 : 190
-      const cardH = isMobile ? 60 : 92
+      const cardH = isMobile ? 58 : 88
       const halfStageX = Math.max(96, sw * 0.5 - cardW * 0.5 - 6)
-      const halfStageY = Math.max(125, sh * 0.5 - cardH * 0.5 - 8)
+      const halfStageY = Math.max(108, sh * 0.5 - cardH * 0.5 - 6)
 
       const rx = isMobile ? Math.min(halfStageX, sw * 0.34) : Math.min(halfStageX * 0.94, sw * 0.36, 395)
-      const ry = isMobile ? Math.min(halfStageY * 0.88, sh * 0.33) : Math.min(halfStageY * 0.78, sh * 0.29, 142)
-      const rz = isMobile ? 135 : 200
+      const ry = isMobile ? Math.min(halfStageY * 0.85, sh * 0.32) : Math.min(halfStageY * 0.78, sh * 0.28, 126)
+      const rz = isMobile ? 130 : 200
 
       const hovered = hoveredRef.current
       const isPaused = hovered !== null || zeroGravRef.current
@@ -302,6 +304,7 @@ export function OrbitShowcase({
     if (!b) return
     b.startClientX = e.clientX
     b.startClientY = e.clientY
+    b.startScrollY = window.scrollY
     b.lastClientX = e.clientX
     b.lastClientY = e.clientY
     b.moved = false
@@ -318,12 +321,16 @@ export function OrbitShowcase({
   const onCardPointerMove = (idx: number, e: React.PointerEvent<HTMLButtonElement>) => {
     const b = bodiesRef.current[idx]
     const stage = stageRef.current
-    if (!b || !stage || !b.dragging || b.pointerId !== e.pointerId) return
-    const dx = e.clientX - b.lastClientX
-    const dy = e.clientY - b.lastClientY
-    if (Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY) > 6) {
+    if (!b || !stage) return
+    if (
+      Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY) >= 8 ||
+      Math.abs(window.scrollY - b.startScrollY) >= 4
+    ) {
       b.moved = true
     }
+    if (!b.dragging || b.pointerId !== e.pointerId) return
+    const dx = e.clientX - b.lastClientX
+    const dy = e.clientY - b.lastClientY
     b.lastClientX = e.clientX
     b.lastClientY = e.clientY
 
@@ -339,6 +346,18 @@ export function OrbitShowcase({
     b.vy = Math.max(-18, Math.min(18, dy * 0.9))
   }
 
+  const onCardPointerCancel = (idx: number, e: React.PointerEvent<HTMLButtonElement>) => {
+    const b = bodiesRef.current[idx]
+    if (!b) return
+    b.moved = true
+    if (b.dragging) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      } catch {}
+      b.dragging = false
+    }
+  }
+
   const onCardPointerUp = (idx: number, e: React.PointerEvent<HTMLButtonElement>) => {
     const b = bodiesRef.current[idx]
     if (!b) return
@@ -348,7 +367,9 @@ export function OrbitShowcase({
       } catch {}
       b.dragging = false
     }
-    if (!b.moved) {
+    const dist = Math.hypot(e.clientX - b.startClientX, e.clientY - b.startClientY)
+    const scrolled = Math.abs(window.scrollY - b.startScrollY)
+    if (!b.moved && dist < 8 && scrolled < 4) {
       playClick()
       playWhoosh()
       onSelectProject(items[idx].project)
@@ -356,34 +377,38 @@ export function OrbitShowcase({
   }
 
   return (
-    <div className="relative w-full grid lg:grid-cols-12 gap-4 items-center">
+    <div className="relative w-full grid lg:grid-cols-12 gap-3 sm:gap-4 items-center">
       {/* 3D Perspective Orbit Stage */}
       <div
         ref={stageRef}
         id="orbit-stage"
-        className="lg:col-span-10 relative w-full h-[430px] sm:h-[450px] md:h-[470px] overflow-hidden select-none"
-        style={{ perspective: "1150px", transformStyle: "preserve-3d" }}
+        className="lg:col-span-10 relative w-full h-[335px] sm:h-[365px] md:h-[395px] overflow-hidden select-none"
+        style={{
+          perspective: "1150px",
+          transformStyle: "preserve-3d",
+          touchAction: zeroGravity ? "none" : "pan-y",
+        }}
       >
         {/* Subtle Architectural Orbit Rings */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[78%] max-w-[760px] h-[68%] md:h-[58%] max-h-[290px] rounded-full border border-white/10"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[78%] max-w-[760px] h-[68%] md:h-[60%] max-h-[260px] rounded-full border border-white/10"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[56%] max-w-[530px] h-[48%] md:h-[42%] max-h-[205px] rounded-full border border-dashed border-[#F59E0B]/22"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[56%] max-w-[530px] h-[48%] md:h-[42%] max-h-[185px] rounded-full border border-dashed border-[#F59E0B]/22"
         />
 
-        {/* Central Anchor Portrait (ZERO blur box behind it) */}
+        {/* Central Anchor Portrait (ZERO blur box behind it, nestled snugly right under headline) */}
         <div
           style={{ zIndex: 25 }}
-          className="pointer-events-none absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 w-[215px] sm:w-[275px] md:w-[355px] aspect-[4/5]"
+          className="pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
         >
-          <div ref={portraitWrapRef} className="w-full h-full">
+          <div ref={portraitWrapRef} className="flex items-center justify-center">
             <ImageWithFallback
               src={profile}
               alt="Atharva Somwanshi portrait"
-              className="w-full h-full object-contain object-bottom drop-shadow-[0_24px_48px_rgba(0,0,0,0.72)]"
+              className="h-[245px] sm:h-[290px] md:h-[335px] w-auto max-w-[260px] sm:max-w-[310px] md:max-w-[360px] object-contain object-center drop-shadow-[0_24px_48px_rgba(0,0,0,0.72)]"
               style={{
                 maskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
                 WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
@@ -414,7 +439,7 @@ export function OrbitShowcase({
               onPointerDown={(e) => onCardPointerDown(idx, e)}
               onPointerMove={(e) => onCardPointerMove(idx, e)}
               onPointerUp={(e) => onCardPointerUp(idx, e)}
-              onPointerCancel={(e) => onCardPointerUp(idx, e)}
+              onPointerCancel={(e) => onCardPointerCancel(idx, e)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault()
@@ -425,7 +450,7 @@ export function OrbitShowcase({
               }}
               aria-label={`Inspect ${project.title} (${project.category})`}
               style={{
-                touchAction: zeroGravity ? "none" : "auto",
+                touchAction: zeroGravity ? "none" : "pan-y",
                 backfaceVisibility: "hidden",
               }}
               className={`orbit-card absolute left-1/2 top-1/2 w-[118px] sm:w-[172px] md:w-[190px] min-h-[58px] sm:min-h-[82px] text-left rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-3 transition-colors shadow-[0_14px_34px_rgba(0,0,0,0.58)] ${

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react"
 import { motion, useScroll, useTransform } from "motion/react"
 import { ArrowUpRight, Github, Layers, Monitor, ShieldCheck } from "lucide-react"
 import { PROJECTS, ProjectCategory, ProjectItem } from "../../data/portfolio"
+import { playClick, playHover } from "../../utils/sound"
 import { ScrollHeaderParallax, WordReveal } from "../Reveal"
 import { SplitFlapText } from "../SplitFlapText"
 import { StudioSpotlight } from "../StudioSpotlight"
@@ -55,6 +56,13 @@ function StickyProjectCard({
   onSelect: (project: ProjectItem) => void
 }) {
   const cardRef = useRef<HTMLDivElement>(null!)
+  const pointerGuardRef = useRef({
+    down: false,
+    x: 0,
+    y: 0,
+    scrollY: 0,
+    moved: false,
+  })
   const { scrollYProgress } = useScroll({
     target: cardRef,
     offset: ["start start", "end start"],
@@ -75,13 +83,51 @@ function StickyProjectCard({
       }}
     >
       <motion.article
-        style={{ scale, y: yShift }}
-        onClick={() => onSelect(p)}
+        style={{ scale, y: yShift, touchAction: "pan-y" }}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "touch") playHover()
+        }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("a, button")) return
+          pointerGuardRef.current = {
+            down: true,
+            x: e.clientX,
+            y: e.clientY,
+            scrollY: window.scrollY,
+            moved: false,
+          }
+        }}
+        onPointerMove={(e) => {
+          const g = pointerGuardRef.current
+          if (!g.down) return
+          if (
+            Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 8 ||
+            Math.abs(window.scrollY - g.scrollY) >= 4
+          ) {
+            g.moved = true
+          }
+        }}
+        onPointerCancel={() => {
+          pointerGuardRef.current.down = false
+          pointerGuardRef.current.moved = true
+        }}
+        onPointerUp={(e) => {
+          const g = pointerGuardRef.current
+          if (!g.down) return
+          g.down = false
+          const dist = Math.hypot(e.clientX - g.x, e.clientY - g.y)
+          const scrolled = Math.abs(window.scrollY - g.scrollY)
+          if (!g.moved && dist < 8 && scrolled < 4) {
+            playClick()
+            onSelect(p)
+          }
+        }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault()
+            playClick()
             onSelect(p)
           }
         }}
@@ -254,7 +300,10 @@ export function Projects({ onSelectProject }: { onSelectProject: (p: ProjectItem
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setFilter(tab)}
+                  onClick={() => {
+                    playClick()
+                    setFilter(tab)
+                  }}
                   data-cursor="link"
                   className={`relative min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl font-[Inter] text-xs font-semibold tracking-[0.04em] uppercase transition-colors ${
                     active ? "text-[#0D0D10]" : "text-[#A19E95] hover:text-[#F8F7F4]"

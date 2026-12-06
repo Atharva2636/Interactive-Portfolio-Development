@@ -71,6 +71,8 @@ export function OrbitShowcase({
   zeroGravRef.current = zeroGravity
 
   const cardsRef = useRef<(HTMLButtonElement | null)[]>([])
+  const outerRingRef = useRef<HTMLDivElement>(null)
+  const innerRingRef = useRef<HTMLDivElement>(null)
   const portraitWrapRef = useRef<HTMLDivElement>(null)
   const cursorRef = useRef({ nx: 0, ny: 0, inside: false })
 
@@ -158,14 +160,24 @@ export function OrbitShowcase({
       lastTime = now
 
       const isMobile = sw < 768
-      const cardW = isMobile ? 96 : 190
-      const cardH = isMobile ? 44 : 88
-      const halfStageX = Math.max(104, sw * 0.5 - cardW * 0.5 - 4)
-      const halfStageY = Math.max(148, sh * 0.5 - cardH * 0.5 - 6)
+      const cardW = isMobile ? 118 : 198
+      const cardH = isMobile ? 54 : 90
+      const halfStageX = Math.max(96, sw * 0.5 - cardW * 0.5 - 4)
+      const halfStageY = Math.max(88, sh * 0.5 - cardH * 0.5 - 6)
 
-      const rx = isMobile ? halfStageX : Math.min(halfStageX * 0.94, sw * 0.36, 395)
-      const ry = isMobile ? halfStageY : Math.min(halfStageY * 0.78, sh * 0.28, 126)
-      const rz = isMobile ? 40 : 200
+      // True sleek horizontal 3D perspective ellipse (wider X, compact Y)
+      const rx = isMobile ? halfStageX : Math.min(halfStageX * 0.94, sw * 0.37, 405)
+      const ry = isMobile ? Math.min(halfStageY * 0.88, sh * 0.3, 102) : Math.min(halfStageY * 0.72, sh * 0.27, 118)
+      const rz = isMobile ? 96 : 210
+
+      if (outerRingRef.current) {
+        outerRingRef.current.style.width = `${Math.round(rx * 2)}px`
+        outerRingRef.current.style.height = `${Math.round(ry * 2)}px`
+      }
+      if (innerRingRef.current) {
+        innerRingRef.current.style.width = `${Math.round(rx * 1.44)}px`
+        innerRingRef.current.style.height = `${Math.round(ry * 1.44)}px`
+      }
 
       const hovered = hoveredRef.current
       const isPaused = hovered !== null || zeroGravRef.current
@@ -194,7 +206,7 @@ export function OrbitShowcase({
       const count = items.length
       const activeFilter = filterRef.current
 
-      // Compute orbital targets first so on mobile we can separate any touching boxes cleanly
+      // Compute true 3D elliptical orbital coordinates aligned cleanly with background rings
       const targets: { tx: number; ty: number; tz: number; depthSin: number; angle: number }[] = []
       if (!zeroGravRef.current) {
         for (let i = 0; i < count; i++) {
@@ -203,7 +215,7 @@ export function OrbitShowcase({
           const angle = orbitPhase + (i / count) * Math.PI * 2
           const depthSin = Math.sin(angle)
           const tx = Math.cos(angle) * rx
-          const ty = depthSin * ry + (isMobile ? 0 : Math.cos(angle * 2 + now * 0.0005) * 7)
+          const ty = depthSin * ry + Math.cos(angle * 2 + now * 0.0005) * (isMobile ? 2.5 : 5)
           let tz = depthSin * rz
           if (hovered === i) {
             tz = Math.max(tz, rz * 0.78) + 45
@@ -214,24 +226,12 @@ export function OrbitShowcase({
         }
 
         if (isMobile) {
-          // Enforce zero card-to-card overlap, zero portrait cover, and zero viewport clipping
-          const pad = 6
-          for (let pass = 0; pass < 4; pass++) {
+          // Gentle same-hemisphere separation so front/back cards stay readable while hugging the ellipse
+          const pad = 7
+          for (let pass = 0; pass < 3; pass++) {
             for (let i = 0; i < count; i++) {
-              // Keep clear of central portrait face & shoulders silhouette
-              const clearW = 54 + cardW * 0.5
-              const clearH = 68 + cardH * 0.5
-              const ox = clearW - Math.abs(targets[i].tx)
-              const oy = clearH - Math.abs(targets[i].ty)
-              if (ox > 0 && oy > 0) {
-                if (ox < oy) {
-                  targets[i].tx += (targets[i].tx >= 0 ? 1 : -1) * ox
-                } else {
-                  targets[i].ty += (targets[i].ty >= 0 ? 1 : -1) * oy
-                }
-              }
-
               for (let j = i + 1; j < count; j++) {
+                if (targets[i].depthSin * targets[j].depthSin < -0.1) continue
                 const dx = targets[j].tx - targets[i].tx
                 const dy = targets[j].ty - targets[i].ty
                 const overlapX = cardW + pad - Math.abs(dx)
@@ -239,16 +239,15 @@ export function OrbitShowcase({
                 if (overlapX > 0 && overlapY > 0) {
                   if (overlapX < overlapY) {
                     const dir = dx >= 0 ? 1 : -1
-                    targets[i].tx -= dir * overlapX * 0.5
-                    targets[j].tx += dir * overlapX * 0.5
+                    targets[i].tx -= dir * overlapX * 0.4
+                    targets[j].tx += dir * overlapX * 0.4
                   } else {
                     const dir = dy >= 0 ? 1 : -1
-                    targets[i].ty -= dir * overlapY * 0.5
-                    targets[j].ty += dir * overlapY * 0.5
+                    targets[i].ty -= dir * overlapY * 0.4
+                    targets[j].ty += dir * overlapY * 0.4
                   }
                 }
               }
-
               targets[i].tx = Math.max(-halfStageX, Math.min(halfStageX, targets[i].tx))
               targets[i].ty = Math.max(-halfStageY, Math.min(halfStageY, targets[i].ty))
             }
@@ -301,8 +300,8 @@ export function OrbitShowcase({
         } else {
           // Orbital 3D formation (smoothly lerps back from Zero Gravity too)
           const tData = targets[i]
-          const targetRotY = isMobile ? tiltInputX * 6 : -Math.cos(tData.angle) * 14 + tiltInputX * 16
-          const targetRotX = isMobile ? -tiltInputY * 4 : tData.depthSin * 6 - tiltInputY * 10
+          const targetRotY = -Math.cos(tData.angle) * (isMobile ? 10 : 14) + tiltInputX * (isMobile ? 8 : 16)
+          const targetRotX = tData.depthSin * (isMobile ? 5 : 6) - tiltInputY * (isMobile ? 5 : 10)
 
           b.x += (tData.tx - b.x) * 0.16 * dt
           b.y += (tData.ty - b.y) * 0.16 * dt
@@ -312,24 +311,21 @@ export function OrbitShowcase({
 
           el.style.transform = `translate3d(calc(-50% + ${b.x.toFixed(1)}px), calc(-50% + ${b.y.toFixed(1)}px), ${b.z.toFixed(1)}px) rotateY(${b.rotY.toFixed(2)}deg) rotateX(${b.rotX.toFixed(2)}deg)`
 
+          // True 3D Z-sorting on both mobile & desktop: front arc floats in front of portrait, back arc tucks behind
           const depthRank = Math.round(b.z)
           const zLayer =
             hovered === i
               ? 70
-              : isMobile
-              ? PORTRAIT_Z + 10 + i
-              : depthRank >= -12
-              ? PORTRAIT_Z + 8 + Math.max(0, Math.round((b.z + 20) / 14))
-              : Math.max(4, PORTRAIT_Z - 6 + Math.round(b.z / 20))
+              : depthRank >= -8
+              ? PORTRAIT_Z + 8 + Math.max(0, Math.round((b.z + 16) / 10))
+              : Math.max(4, PORTRAIT_Z - 6 + Math.round(b.z / 16))
           el.style.zIndex = String(zLayer)
 
           const depthOpacity =
             hovered === i
               ? 1
               : matchesFilter
-              ? isMobile
-                ? 0.96
-                : Math.max(0.68, Math.min(1, 0.84 + (b.z / Math.max(1, rz)) * 0.18))
+              ? Math.max(0.68, Math.min(1, 0.85 + (b.z / Math.max(1, rz)) * 0.17))
               : 0.28
           el.style.opacity = depthOpacity.toFixed(2)
         }
@@ -432,38 +428,40 @@ export function OrbitShowcase({
   }
 
   return (
-    <div className="relative w-full grid lg:grid-cols-12 gap-3 sm:gap-4 items-center">
+    <div className="relative w-full grid lg:grid-cols-12 gap-1.5 sm:gap-3 items-center">
       {/* 3D Perspective Orbit Stage */}
       <div
         ref={stageRef}
         id="orbit-stage"
-        className="lg:col-span-10 relative w-full h-[395px] sm:h-[405px] md:h-[395px] overflow-hidden select-none"
+        className="lg:col-span-10 relative w-full h-[305px] sm:h-[360px] md:h-[385px] overflow-hidden select-none"
         style={{
           perspective: "1150px",
           transformStyle: "preserve-3d",
           touchAction: zeroGravity ? "none" : "pan-y",
         }}
       >
-        {/* Subtle Architectural Orbit Rings */}
+        {/* Subtle Architectural Orbit Rings aligned to exact 2*rx x 2*ry elliptical path */}
         <div
+          ref={outerRingRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[78%] max-w-[760px] h-[74%] md:h-[60%] max-h-[295px] md:max-h-[260px] rounded-full border border-white/10"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/12"
         />
         <div
+          ref={innerRingRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[56%] max-w-[530px] h-[52%] md:h-[42%] max-h-[205px] md:max-h-[185px] rounded-full border border-dashed border-[#F59E0B]/22"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#F59E0B]/24"
         />
 
-        {/* Central Anchor Portrait (ZERO blur box behind it, nestled snugly right under headline) */}
+        {/* Central Anchor Portrait (Larger on mobile, ZERO blur box behind it) */}
         <div
           style={{ zIndex: 25 }}
-          className="pointer-events-none absolute left-1/2 top-1/2 md:top-[46%] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+          className="pointer-events-none absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
         >
           <div ref={portraitWrapRef} className="flex items-center justify-center">
             <ImageWithFallback
               src={profile}
               alt="Atharva Somwanshi portrait"
-              className="h-[155px] sm:h-[260px] md:h-[335px] w-auto max-w-[180px] sm:max-w-[300px] md:max-w-[360px] object-contain object-center drop-shadow-[0_24px_48px_rgba(0,0,0,0.72)]"
+              className="h-[218px] sm:h-[275px] md:h-[335px] w-auto max-w-[235px] sm:max-w-[310px] md:max-w-[360px] object-contain object-center drop-shadow-[0_24px_48px_rgba(0,0,0,0.72)]"
               style={{
                 maskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
                 WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent 100%)",
@@ -508,7 +506,7 @@ export function OrbitShowcase({
                 touchAction: zeroGravity ? "none" : "pan-y",
                 backfaceVisibility: "hidden",
               }}
-              className={`orbit-card absolute left-1/2 top-1/2 w-[96px] sm:w-[168px] md:w-[190px] min-h-[44px] sm:min-h-[82px] text-left rounded-xl border px-2 py-1.5 sm:px-3.5 sm:py-3 transition-colors shadow-[0_14px_34px_rgba(0,0,0,0.58)] ${
+              className={`orbit-card absolute left-1/2 top-1/2 w-[118px] sm:w-[172px] md:w-[198px] min-h-[54px] sm:min-h-[82px] text-left rounded-xl border px-3 py-2 sm:px-3.5 sm:py-3 transition-colors shadow-[0_14px_34px_rgba(0,0,0,0.58)] ${
                 isHovered
                   ? "bg-[#18181D] border-[#F59E0B] shadow-[0_18px_42px_rgba(245,158,11,0.22)]"
                   : filter !== "ALL" && isMatched
@@ -517,7 +515,7 @@ export function OrbitShowcase({
               } ${zeroGravity ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
             >
               <div className="flex items-center justify-between gap-1 sm:mb-1">
-                <span className="inline-flex items-center gap-1 font-[JetBrains_Mono] text-[8.5px] sm:text-[10px] font-semibold tracking-[0.1em] uppercase text-[#A19E95]">
+                <span className="inline-flex items-center gap-1.5 font-[JetBrains_Mono] text-[9.5px] sm:text-[10px] font-semibold tracking-[0.1em] uppercase text-[#A19E95]">
                   <span
                     className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
                     style={{ backgroundColor: CATEGORY_DOT[project.category] }}
@@ -525,17 +523,17 @@ export function OrbitShowcase({
                   <span>{project.n}</span>
                 </span>
                 <ArrowUpRight
-                  className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 transition-colors ${
+                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 transition-colors ${
                     isHovered ? "text-[#F59E0B]" : "text-white/40"
                   }`}
                 />
               </div>
 
-              <div className="font-[Inter] text-[10.5px] sm:text-sm font-bold tracking-tight text-[#F8F7F4] leading-tight mt-0.5">
+              <div className="font-[Inter] text-[12px] sm:text-sm font-bold tracking-tight text-[#F8F7F4] leading-tight mt-0.5">
                 {shortTitle}
               </div>
 
-              <div className="hidden sm:block mt-1 font-[JetBrains_Mono] text-[10px] uppercase tracking-[0.08em] text-[#A19E95]">
+              <div className="mt-0.5 sm:mt-1 font-[JetBrains_Mono] text-[8.5px] sm:text-[10px] uppercase tracking-[0.08em] text-[#A19E95]">
                 {project.category === "Desktop" ? "Desktop App" : project.category}
               </div>
             </button>

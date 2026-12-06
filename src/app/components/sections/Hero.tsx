@@ -223,7 +223,7 @@ export function Hero({
     <section
       id="hero"
       ref={root}
-      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-16 sm:pt-19 md:pt-20 pb-16 sm:pb-14 md:pb-9 flex flex-col justify-between gap-1 sm:gap-2"
+      className="relative overflow-hidden text-[#F8F7F4] bg-[#0D0D10] pt-15 sm:pt-18 md:pt-20 pb-15 sm:pb-14 md:pb-8 flex flex-col justify-between gap-0.5 sm:gap-1"
       style={{ touchAction: zeroGravity ? "auto" : "pan-y" }}
     >
       <HeroAtmosphere />
@@ -273,12 +273,12 @@ export function Hero({
       </div>
 
       {/* 6G Studio-Inspired Centered Spatial Stage + 3D Orbiting Projects + Right Category Index */}
-      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 -mt-1 sm:-mt-3">
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 -mt-2 sm:-mt-4">
         <OrbitShowcase zeroGravity={zeroGravity} onSelectProject={onSelectProject} />
       </div>
 
       {/* Bottom Summary, Actions & Zero-Gravity Interactive Chips */}
-      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 pt-1">
+      <div className="relative z-20 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 lg:px-16 pt-2 sm:pt-1">
         <div className="grid md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-6 space-y-3.5">
             <p

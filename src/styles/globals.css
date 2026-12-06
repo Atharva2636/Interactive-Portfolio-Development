@@ -16,6 +16,11 @@ body {
   overflow-x: clip;
 }
 
+section[id],
+[id="pass"] {
+  scroll-margin-top: 72px;
+}
+
 @media (min-width: 1024px) and (pointer: fine) and (hover: hover) {
   .has-custom-cursor,
   .has-custom-cursor * {

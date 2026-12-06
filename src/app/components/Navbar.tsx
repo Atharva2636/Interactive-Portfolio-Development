@@ -8,7 +8,7 @@ import { Magnetic } from "./MagneticButton"
 import { MumbaiClock } from "./MumbaiClock"
 
 const NAV_LINKS = [
-  { label: "Pass", id: "badge" },
+  { label: "Pass", id: "pass" },
   { label: "About", id: "about" },
   { label: "Experience", id: "experience" },
   { label: "Work", id: "work" },
@@ -20,10 +20,14 @@ export function Navbar({ onOpenCommand }: { onOpenCommand: () => void }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { enabled: soundEnabled, toggle: toggleSound } = useSoundState()
 
-  const handleNav = (id: string) => {
+  const handleNav = (id: string, e?: React.MouseEvent<HTMLElement>) => {
+    e?.preventDefault()
     playClick()
     setMobileOpen(false)
-    scrollToSection(id)
+    document.body.style.overflow = ""
+    window.setTimeout(() => {
+      scrollToSection(id, -72)
+    }, 55)
   }
 
   return (
@@ -136,10 +140,10 @@ export function Navbar({ onOpenCommand }: { onOpenCommand: () => void }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:hidden overflow-hidden border-t border-white/10 bg-[#0D0D10]"
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:hidden relative z-[9995] pointer-events-auto overflow-hidden border-t border-white/10 bg-[#0D0D10]"
           >
-            <div className="px-4 py-4 space-y-3">
+            <div className="px-4 py-4 space-y-3 pointer-events-auto">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                 <MumbaiClock />
                 <button
@@ -157,14 +161,14 @@ export function Navbar({ onOpenCommand }: { onOpenCommand: () => void }) {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {NAV_LINKS.map((item) => (
-                  <button
+                  <a
                     key={item.id}
-                    type="button"
-                    onClick={() => handleNav(item.id)}
-                    className="min-h-[44px] px-4 rounded-xl border border-white/12 bg-white/[0.04] text-left font-medium text-xs tracking-[0.06em] uppercase text-[#F8F7F4] hover:border-[#F59E0B]"
+                    href={`#${item.id}`}
+                    onClick={(e) => handleNav(item.id, e)}
+                    className="min-h-[44px] px-4 rounded-xl border border-white/12 bg-white/[0.04] flex items-center text-left font-medium text-xs tracking-[0.06em] uppercase text-[#F8F7F4] hover:border-[#F59E0B] active:border-[#F59E0B] transition-colors"
                   >
                     {item.label}
-                  </button>
+                  </a>
                 ))}
               </div>
               <div className="pt-1 flex justify-end">

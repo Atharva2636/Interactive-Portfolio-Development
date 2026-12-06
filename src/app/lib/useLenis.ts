@@ -41,12 +41,17 @@ export function useLenis() {
   }, [])
 }
 
-export function scrollToSection(id: string) {
+export function scrollToSection(id: string, offset = -72) {
   const target = document.getElementById(id)
   if (!target) return
   if (lenisInstance) {
-    lenisInstance.scrollTo(target, { offset: -64, duration: 1.0 })
+    lenisInstance.scrollTo(target, { offset, duration: 1.0 })
   } else {
-    target.scrollIntoView({ behavior: "smooth", block: "start" })
+    const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY + offset)
+    if (typeof window.scrollTo === "function") {
+      window.scrollTo({ top, behavior: "smooth" })
+    } else {
+      target.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
   }
 }

@@ -38,23 +38,46 @@ function buildChain(ctx: AudioContext) {
   return { master: gain }
 }
 
-function installAutoUnlock() {
-  if (typeof window === "undefined" || unlockInstalled) return
-  unlockInstalled = true
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
+    return noiseBuffer
+  }
+  const len = Math.floor(ctx.sampleRate * 0.4)
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    data[i] = Math.random() * 2 - 1
+  }
+  noiseBuffer = buf
+  return buf
+}
 
-  const unlock = () => {
+function prewarmAudio() {
+  if (typeof window === "undefined") return
+  try {
     const Ctx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     if (!audioCtx) {
-      audioCtx = new Ctx()
+      audioCtx = new Ctx({ latencyHint: "interactive" })
     }
     buildChain(audioCtx)
-    if (audioCtx.state === "suspended") {
+    getNoiseBuffer(audioCtx)
+  } catch {}
+}
+
+function installAutoUnlock() {
+  if (typeof window === "undefined" || unlockInstalled) return
+  unlockInstalled = true
+  prewarmAudio()
+
+  const unlock = () => {
+    prewarmAudio()
+    if (!audioCtx) return
+    if (audioCtx.state !== "running") {
       void audioCtx.resume().catch(() => {})
-    }
-    if (audioCtx.state === "running") {
+    } else {
       window.removeEventListener("pointerdown", unlock, true)
       window.removeEventListener("touchstart", unlock, true)
       window.removeEventListener("keydown", unlock, true)
@@ -71,33 +94,14 @@ installAutoUnlock()
 function ready(): { ctx: AudioContext; out: GainNode } | null {
   if (typeof window === "undefined") return null
   installAutoUnlock()
-  const Ctx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!Ctx) return null
-  if (!audioCtx) {
-    audioCtx = new Ctx()
-  }
+  prewarmAudio()
+  if (!audioCtx) return null
   const { master } = buildChain(audioCtx)
   if (audioCtx.state !== "running") {
     void audioCtx.resume().catch(() => {})
     return null
   }
   return { ctx: audioCtx, out: master }
-}
-
-function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
-    return noiseBuffer
-  }
-  const len = Math.floor(ctx.sampleRate * 0.4)
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
-  const data = buf.getChannelData(0)
-  for (let i = 0; i < len; i++) {
-    data[i] = Math.random() * 2 - 1
-  }
-  noiseBuffer = buf
-  return buf
 }
 
 export function isSoundEnabled(): boolean {
@@ -504,4 +508,87 @@ export function playZeroGravity(activating: boolean): void {
   gain.connect(out)
   osc.start(t)
   osc.stop(t + 0.18)
+}
+
+/**
+ * Synthesized 3-second sports car ignition, rev blip, turbo spool & launch sweep.
+ * Pure Web Audio API (zero external .mp3/.wav downloads, instant 0ms start).
+ */
+export function playCarRevLaunch(durationSec = 2.85): () => void {
+  if (!soundEnabled) return () => {}
+  const r = ready()
+  if (!r) return () => {}
+  const { ctx, out } = r
+  const t = ctx.currentTime
+  const dur = Math.max(1.2, durationSec)
+
+  const engineGain = ctx.createGain()
+  engineGain.gain.setValueAtTime(0.001, t)
+  engineGain.gain.linearRampToValueAtTime(0.24, t + 0.16)
+  engineGain.gain.setValueAtTime(0.22, t + dur * 0.52)
+  engineGain.gain.linearRampToValueAtTime(0.32, t + dur * 0.85)
+  engineGain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+
+  const engineFilter = ctx.createBiquadFilter()
+  engineFilter.type = "lowpass"
+  engineFilter.Q.setValueAtTime(3.0, t)
+  engineFilter.frequency.setValueAtTime(220, t)
+  engineFilter.frequency.exponentialRampToValueAtTime(640, t + 0.45)
+  engineFilter.frequency.exponentialRampToValueAtTime(360, t + 0.95)
+  engineFilter.frequency.exponentialRampToValueAtTime(1750, t + dur * 0.88)
+  engineFilter.frequency.exponentialRampToValueAtTime(520, t + dur)
+
+  engineFilter.connect(engineGain)
+  engineGain.connect(out)
+
+  // Deep dual-cylinder sawtooth + sub triangle V8/V10 growl
+  const oscMain = ctx.createOscillator()
+  oscMain.type = "sawtooth"
+  oscMain.frequency.setValueAtTime(56, t)
+  oscMain.frequency.exponentialRampToValueAtTime(118, t + 0.42)
+  oscMain.frequency.exponentialRampToValueAtTime(76, t + 0.92)
+  oscMain.frequency.exponentialRampToValueAtTime(165, t + dur * 0.72)
+  oscMain.frequency.exponentialRampToValueAtTime(248, t + dur * 0.92)
+  oscMain.connect(engineFilter)
+
+  const oscHarmonic = ctx.createOscillator()
+  oscHarmonic.type = "triangle"
+  oscHarmonic.frequency.setValueAtTime(112, t)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(236, t + 0.42)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(152, t + 0.92)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(330, t + dur * 0.72)
+  oscHarmonic.frequency.exponentialRampToValueAtTime(496, t + dur * 0.92)
+  oscHarmonic.connect(engineFilter)
+
+  // Turbocharger high spooling whistle near launch
+  const turboOsc = ctx.createOscillator()
+  const turboGain = ctx.createGain()
+  turboOsc.type = "sine"
+  turboOsc.frequency.setValueAtTime(1600, t + dur * 0.45)
+  turboOsc.frequency.exponentialRampToValueAtTime(4200, t + dur * 0.92)
+  turboGain.gain.setValueAtTime(0.0001, t)
+  turboGain.gain.setValueAtTime(0.0001, t + dur * 0.45)
+  turboGain.gain.linearRampToValueAtTime(0.065, t + dur * 0.85)
+  turboGain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  turboOsc.connect(turboGain)
+  turboGain.connect(out)
+
+  oscMain.start(t)
+  oscHarmonic.start(t)
+  turboOsc.start(t + dur * 0.45)
+
+  oscMain.stop(t + dur + 0.02)
+  oscHarmonic.stop(t + dur + 0.02)
+  turboOsc.stop(t + dur + 0.02)
+
+  return () => {
+    try {
+      const stopT = ctx.currentTime
+      engineGain.gain.cancelScheduledValues(stopT)
+      engineGain.gain.setValueAtTime(Math.max(0.001, engineGain.gain.value), stopT)
+      engineGain.gain.exponentialRampToValueAtTime(0.0001, stopT + 0.05)
+      turboGain.gain.cancelScheduledValues(stopT)
+      turboGain.gain.setValueAtTime(0.0001, stopT)
+    } catch {}
+  }
 }

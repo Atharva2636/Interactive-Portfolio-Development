@@ -375,8 +375,9 @@ export function LanyardBadge() {
       id="badge"
       ref={sectionRef}
       aria-label="Interactive Engineer Access Pass"
-      className="relative bg-[#0D0D10] text-[#F8F7F4] py-12 md:py-16 overflow-hidden"
+      className="relative bg-[#0D0D10] text-[#F8F7F4] py-12 md:py-16 overflow-hidden scroll-mt-[72px]"
     >
+      <span id="pass" aria-hidden="true" className="absolute top-0 left-0 scroll-mt-[72px]" />
       <StudioSpotlight tint="rgba(217, 119, 6, 0.09)" />
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 md:px-12 lg:px-16">
